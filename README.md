@@ -360,14 +360,14 @@ updated in the same commit as the work (decision 5.6). Each phase's report has t
 
 - [x] ✅ The four "Done when" checks (decision 5.1), the Phase 5 report ([phase-5.md](docs/phases/phase-5.md)), the handover update; waiting for the owner's review
 
-### Phase 6: Ecosystem 🚧 ([plan](docs/ROADMAP.md#phase-6-ecosystem), decisions 6.1–6.10)
+### Phase 6: Ecosystem 🚧 ([plan](docs/ROADMAP.md#phase-6-ecosystem), decisions 6.1–6.11)
 
 - [x] ⚠️ Model-call records kept a year (a setting), older ones rolled up into daily totals the dashboard reads (decision 6.5; closes F40 and F44; F48–F50) ([docs](docs/dashboard.md))
 - [x] ⚠️ 6.1 LangGraph.js export (`--target js`: one TypeScript module with pinned npm packages; Code steps carry a JavaScript version; all 13 templates pass their Test Sets in Node.js, on Linux and Windows in CI) (F58–F64) ([docs](docs/export-js.md))
 - [ ] ⬜ 6.2 Custom step registry
 - [x] ⚠️ 6.3 Import (LangGraph Python, with Easy Chain's own exports coming back exactly; Langflow and Flowise JSON; nothing in a file runs) from Home, the API or `easychain import` (F52–F57) ([docs](docs/import.md))
 - [ ] ⬜ 6.4 Real-time collaboration
-- [ ] ⬜ 6.5 Prompt optimisation from Test Sets
+- [x] ⚠️ 6.5 Prompt optimisation from Test Sets (Improve these instructions: rewrites scored on held-out cases, shown as diffs with their Test Run, applied only by the person's click; `easychain optimise`) (F65–F70) ([docs](docs/optimise.md))
 - [x] ⚠️ 6.6 Helm chart (`deploy/helm/easychain`: API, scalable workers, Postgres or your own, ingress, kept secrets) tested on kind in CI, and published images and chart on ghcr.io for each version tag (F45, F46, F47) ([docs](docs/kubernetes.md))
 
 ### Fix later
@@ -441,6 +441,12 @@ yet.
 | F62 | LangGraph.js export: no Playwright journey for the Export dialog's JS tab (unit-tested); serving it with the LangGraph.js CLI isn't tested; JS Test Sets run from the CLI only, not the app | 6.1 | backlog |
 | F63 | The LangGraph.js export pins its direct npm packages but ships no `package-lock.json` (like the Python export's `requirements.txt`), and CI installs npm packages twice on a cold cache | 6.1 | backlog |
 | F64 | LangChain.js 1.6.12's `modelCallLimitMiddleware` skips its check after a turn whose tool calls were all refused; the export uses its own small middleware. Report upstream, and go back to it once fixed | 6.1 | backlog |
+| F65 | An optimisation always runs the flow as drawn, never in an environment (no model swaps) | 6.5 | backlog |
+| F66 | Applying a suggestion writes the flow file on the server (comments in a hand-written YAML file are lost, as with any save from the app); real-time collaboration may need to route it through its edit channel | 6.5 | 6.4 |
+| F67 | Offline, the stand-in ignores role and examples, so its example suggestions usually score "Same"; only message changes move the score | 6.5 | backlog |
+| F68 | The web panel always asks the copilot's model for suggestions; only the API (`model`) and CLI (`--suggest-with`) can pick another | 6.5 | backlog |
+| F69 | Optimisation works on one step at a time, and suggestions are checked only for placeholders and validation errors, not for meaning | 6.5 | backlog |
+| F70 | If a worker stops right after the current text's run and before saving its state, the next worker runs it again and keeps a second Test Run | 6.5 | backlog |
 
 ## Licence
 

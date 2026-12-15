@@ -88,8 +88,8 @@ phases:
       "Model-call retention and daily totals (decision 6.5)": done   # migration 0010, server/rollup.py, keep_calls_days, EASYCHAIN_MODEL_CALLS_DAYS, tests/test_rollup.py, decision 6.8
       "6.1 LangGraph.js export": done   # compiler/ts/, js/ (Node harness), code_js on Code steps, --target js, tests/golden/expected_ts, test_compiler_ts/test_js_harness/test_js_export, ci.yml langgraphjs job, docs/export-js.md, decision 6.10
       "6.3 Import": done   # importers/, server/import_api.py, easychain import, ImportFlowDialog, tests/test_import*.py, tests/fixtures/import, e2e/import.spec.ts, docs/import.md, decision 6.9
-      "6.5 Prompt optimisation": in_progress
-      "6.2 Custom step registry": not_started
+      "6.5 Prompt optimisation": done   # optimise.py, migration 0011 (optimisations), worker optimise job, server/optimise_api.py, easychain optimise, components/tests/Optimise.tsx, tests/test_optimise.py, e2e/optimise.spec.ts, docs/optimise.md, decision 6.11
+      "6.2 Custom step registry": in_progress
       "6.4 Real-time collaboration": not_started
     done_when_status:
       "1 LangGraph.js export passes the templates' Test Sets": met   # all 13 templates, CI langgraphjs job (Linux and Windows)

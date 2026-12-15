@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-15 (Phase 6 in progress: 6.6 Helm chart, 6.1 LangGraph.js export, 6.3 Import and model-call retention are done; 6.5 prompt optimisation is being built)._
+_Last updated: 2026-12-15 (Phase 6 in progress: 6.6 Helm chart, 6.1 LangGraph.js export, 6.3 Import, 6.5 prompt optimisation and model-call retention are done; 6.2 custom step registry is being built; 6.4 real-time collaboration is last)._
 
 ## In one paragraph
 
@@ -124,8 +124,10 @@ real-model workflow is started by hand and needs API keys as repository secrets.
       their Test Sets in Node.js ("Done when" #1) ([export-js.md](../export-js.md)).
     - ~~6.3 Import~~ (done, decision 6.9): LangGraph Python (Easy Chain's own exports come back
       exactly), Langflow and Flowise JSON ([import.md](../import.md)).
-    - 6.5 Prompt optimisation: in progress. Next: 6.2 custom step registry (it builds on the JS
-      export for steps that ship both languages), then 6.4 real-time collaboration last.
+    - ~~6.5 Prompt optimisation~~ (done, decision 6.11): Improve these instructions, scored on
+      held-out cases and applied only by a click ([optimise.md](../optimise.md)).
+    - 6.2 Custom step registry: in progress ("Done when" #2). Then 6.4 real-time collaboration
+      last ("Done when" #3).
 
 ## GitHub
 
