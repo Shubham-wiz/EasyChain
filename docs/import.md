@@ -114,7 +114,9 @@ compiles what it read and compares it with the file:
   this for all of them). What the code doesn't carry can't come back: canvas positions and
   notes, Test Sets, descriptions of steps that aren't tools, the names of a Jump's exits (the
   code keeps where each goes; they are named "Go to …"), whether a step names "what the
-  previous step saved" or leaves it empty, and a description's line breaks.
+  previous step saved" or leaves it empty, a description's line breaks, and a Code step's
+  JavaScript version (the Python has none; the [LangGraph.js export](export-js.md) asks for
+  it again, with a starter).
 - **Changed by hand.** If you changed a step's code after exporting it, that step becomes a
   Code step running your code (with a note), and the rest are read as before. If the file no
   longer reads like an Easy Chain export at all, it is read as LangGraph code, with a note.

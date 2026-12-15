@@ -65,6 +65,10 @@ def canonical(spec: Any) -> dict[str, Any]:
             analyse_code(settings["code"]).writes or []
         ):
             settings["writes"] = []
+        if step.type == "code":
+            # The Python export has no JavaScript in it, so a Code step's JavaScript version
+            # can't come back; the LangGraph.js export says so when it's missing.
+            settings["code_js"] = None
         for ex in settings.get("exits") or []:
             when = ex.get("when") or {}
             if when.get("op") in ("is_true", "is_false"):
