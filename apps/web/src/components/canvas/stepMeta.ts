@@ -18,6 +18,28 @@ import {
   Split,
   UserCheck,
   UserCog,
+  Calculator,
+  Calendar,
+  FileText,
+  Filter,
+  Hash,
+  Image,
+  Languages,
+  Link,
+  List,
+  Mail,
+  Megaphone,
+  MessageSquare,
+  Puzzle,
+  Search,
+  Send,
+  Shield,
+  Sigma,
+  Table,
+  Tag,
+  Type,
+  Wand2,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import type { Step } from "../../lib/types";
@@ -41,6 +63,29 @@ export const ICONS: Record<string, LucideIcon> = {
   brain: Brain,
   database: Database,
   plug: Plug,
+  // Icons a custom step can name in its step.yaml (docs/custom-steps.md).
+  puzzle: Puzzle,
+  wand: Wand2,
+  send: Send,
+  sigma: Sigma,
+  calculator: Calculator,
+  calendar: Calendar,
+  "file-text": FileText,
+  filter: Filter,
+  hash: Hash,
+  image: Image,
+  languages: Languages,
+  link: Link,
+  list: List,
+  mail: Mail,
+  megaphone: Megaphone,
+  "message-square": MessageSquare,
+  search: Search,
+  shield: Shield,
+  table: Table,
+  tag: Tag,
+  type: Type,
+  zap: Zap,
 };
 
 export function iconFor(name: string | undefined): LucideIcon {
@@ -79,6 +124,14 @@ export function stepSummary(step: Step, upstream?: string | null): string {
     }
     case "http_request":
       return `${s.method} ${s.url || "(no URL)"} → ${s.save_as}`;
+    case "custom": {
+      const values = (s.values ?? {}) as Record<string, unknown>;
+      const shown = Object.entries(values)
+        .filter(([, v]) => typeof v === "string" && v)
+        .map(([, v]) => String(v))
+        .slice(0, 3);
+      return `${s.package} ${s.version}${shown.length ? ` · ${shown.join(", ")}` : ""}`;
+    }
     case "code": {
       const match = /"""([^"]+)"""/.exec(String(s.code ?? ""));
       return match ? match[1].trim() : "Python code";

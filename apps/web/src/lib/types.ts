@@ -21,7 +21,8 @@ export type StepType =
   | "knowledge_search"
   | "memory"
   | "sql_query"
-  | "mcp_tool";
+  | "mcp_tool"
+  | "custom";
 
 export interface DataField {
   name: string;
@@ -120,6 +121,17 @@ export interface StepTypeInfo {
   defaults: Record<string, unknown>;
   form: FormField[];
   docs: string;
+  // A custom step installed in the workspace (docs/custom-steps.md): one entry per version, with
+  // its own key; only the newest version of each is in the Step library.
+  key?: string;
+  package?: string;
+  version?: string;
+  in_palette?: boolean;
+  reads?: string[];
+  writes?: string[];
+  network?: boolean;
+  has_js?: boolean;
+  checksum?: string;
 }
 
 export interface ModelOption {
@@ -1102,4 +1114,174 @@ export interface PublishState {
   environments: { id: EnvironmentId; label: string; published: Publication | null }[];
   history: Publication[];
   keys: AccessKey[];
+}
+
+// ── custom steps (docs/custom-steps.md) ──────────────────────────────────────
+
+export interface PackageFormField {
+  key: string;
+  label: string;
+  kind: string;
+  help?: string;
+  example?: string | null;
+  placeholder?: string | null;
+  options?: { value: string; label?: string }[];
+  default?: unknown;
+  required?: boolean;
+  advanced?: boolean;
+  show_if?: Record<string, unknown> | null;
+  min?: number | null;
+  max?: number | null;
+  step?: number | null;
+}
+
+export interface StepManifest {
+  id: string;
+  name: string;
+  version: string;
+  description?: string;
+  icon?: string;
+  category?: string;
+  author?: string;
+  form?: PackageFormField[];
+  reads?: string[];
+  writes?: string[];
+  requirements?: string[];
+  network?: boolean;
+  side_effect?: boolean;
+  spec_version?: number;
+}
+
+export interface PackageTestCase {
+  name: string;
+  settings?: Record<string, unknown>;
+  inputs?: Record<string, unknown>;
+  expect?: Record<string, unknown>;
+  notes?: string;
+}
+
+/** A custom step package as the registry keeps it. */
+export interface StepPackage {
+  manifest: StepManifest;
+  code: string;
+  code_js: string;
+  tests: PackageTestCase[];
+}
+
+export interface PackageVersion {
+  package_id: string;
+  version: string;
+  workspace_id: string;
+  checksum: string;
+  source: "published" | "imported";
+  tests: { passed: number; total: number } | null;
+  published_by: string | null;
+  published_at: number;
+  shared: boolean;
+  shared_by: string | null;
+  shared_at: number | null;
+  installed?: boolean;
+  has_js?: boolean;
+}
+
+export interface CustomStepSummary {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  icon: string;
+  category: string;
+  author: string;
+  reads: string[];
+  writes: string[];
+  network: boolean;
+  side_effect: boolean;
+  requirements: string[];
+  has_js: boolean;
+  checksum: string;
+}
+
+export interface InstalledStep extends Partial<CustomStepSummary> {
+  id: string;
+  version: string;
+  problem?: string;
+  flows?: { id: string; name: string; versions: string[] }[];
+}
+
+export interface CustomStepsList {
+  workspace: string;
+  packages: {
+    id: string;
+    name: string;
+    description: string;
+    icon: string;
+    draft_version: string;
+    updated_at: number;
+    updated_by: string | null;
+    versions: PackageVersion[];
+  }[];
+  installed: InstalledStep[];
+}
+
+export interface RegistryPackage extends Omit<CustomStepSummary, "version" | "checksum"> {
+  workspace: string;
+  workspace_name: string;
+  mine: boolean;
+  versions: PackageVersion[];
+}
+
+export interface CustomStepDetail {
+  id: string;
+  name: string;
+  package: StepPackage;
+  files: Record<string, string>;
+  problems: string[];
+  /** The step's form as the Step library will show it. */
+  form: FormField[];
+  defaults: { values: Record<string, unknown> };
+  versions: PackageVersion[];
+  installed: string[];
+  flows: { id: string; name: string; versions: string[] }[];
+}
+
+/** A version to review before installing: its code and what it reads and writes. */
+export interface CustomStepReview extends CustomStepSummary {
+  package: StepPackage;
+  files: Record<string, string>;
+  problems: string[];
+  installed: boolean;
+  flows: { id: string; name: string; versions: string[] }[];
+  registry: {
+    workspace: string;
+    workspace_name: string;
+    mine: boolean;
+    shared: boolean;
+    source: string;
+    tests: { passed: number; total: number } | null;
+    published_by: string | null;
+    published_at: number;
+  } | null;
+}
+
+export interface CustomStepImportPreview extends CustomStepSummary {
+  package: StepPackage;
+  files: Record<string, string>;
+  problems: string[];
+  outcome: "same" | "new_package" | "new_version" | "owned_elsewhere" | "conflict";
+  message: string;
+  can_import: boolean;
+}
+
+export interface FormDiff {
+  from: string;
+  to: string;
+  added: { key: string; label: string; kind: string; default: unknown }[];
+  removed: { key: string; label: string; kind: string; default: unknown }[];
+  changed: { key: string; label: string; changes: string[] }[];
+  reads: { before: string[]; after: string[] };
+  writes: { before: string[]; after: string[] };
+  code_changed: boolean;
+  code_js_changed: boolean;
+  network: { before: boolean; after: boolean };
+  requirements: { before: string[]; after: string[] };
 }

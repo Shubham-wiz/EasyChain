@@ -40,7 +40,7 @@ import {
   NODE_WIDTH,
 } from "../../lib/spec";
 import type { Connection, FlowSpec, Position } from "../../lib/types";
-import { useCatalog } from "../../state/catalog";
+import { entryKey, findStepInfo, inPalette, useCatalog } from "../../state/catalog";
 import { useCheck } from "../../state/check";
 import { useCopilot } from "../../state/copilot";
 import { useFlow } from "../../state/flow";
@@ -333,7 +333,7 @@ export function Canvas() {
 
   const addAt = useCallback(
     (type: string, position: Position, from?: { step: string; exit: string | null }) => {
-      const info = catalog?.steps.find((s) => s.type === type);
+      const info = findStepInfo(catalog?.steps, type);
       if (!info) return;
       const step = createStep(info, useFlow.getState().spec!, fields?.map((f) => f.name));
       apply((s) => addStep(s, step, position, from));
@@ -354,7 +354,7 @@ export function Canvas() {
   );
 
   const onlyEnds = spec.steps.every((s) => s.type === "input" || s.type === "output");
-  const quickTypes = (catalog?.steps ?? []).filter((s) => s.type !== "input" && (mode === "pro" || s.beginner));
+  const quickTypes = (catalog?.steps ?? []).filter((s) => s.type !== "input" && inPalette(s) && (mode === "pro" || s.beginner));
 
   return (
     <div ref={wrapper} className="relative h-full w-full" data-testid="canvas">
@@ -436,12 +436,12 @@ export function Canvas() {
             const Icon = iconFor(info.icon);
             return (
               <button
-                key={info.type}
+                key={entryKey(info)}
                 role="menuitem"
                 type="button"
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-2"
                 onClick={() => {
-                  addAt(info.type, quickAdd.flow, quickAdd.from);
+                  addAt(entryKey(info), quickAdd.flow, quickAdd.from);
                   setQuickAdd(null);
                 }}
               >

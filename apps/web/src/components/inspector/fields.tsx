@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../lib/api";
-import { toIdent } from "../../lib/spec";
+import { getSetting, toIdent } from "../../lib/spec";
 import type { FieldInfo, FlowListItem, FormField, ProviderInfo } from "../../lib/types";
 import { cn } from "../../lib/utils";
 import { useCatalog } from "../../state/catalog";
@@ -741,11 +741,13 @@ export function renderControl(props: FieldProps): ReactNode {
 export function isVisible(field: FormField, settings: Record<string, Value>): boolean {
   if (!field.show_if) return true;
   // "*" means: shown when that setting has any value.
-  return Object.entries(field.show_if).every(([key, expected]) =>
-    Array.isArray(expected)
-      ? expected.includes(settings[key])
+  // "values.mode": a key inside an object setting (a custom step's form values).
+  return Object.entries(field.show_if).every(([key, expected]) => {
+    const value = getSetting(settings, key);
+    return Array.isArray(expected)
+      ? expected.includes(value)
       : expected === "*"
-        ? settings[key] !== undefined && settings[key] !== null && settings[key] !== ""
-        : settings[key] === expected,
-  );
+        ? value !== undefined && value !== null && value !== ""
+        : value === expected;
+  });
 }

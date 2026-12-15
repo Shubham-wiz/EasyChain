@@ -1,10 +1,10 @@
 import { AlertTriangle, ChevronDown, ChevronRight, CircleAlert, Sparkles, Wand2, Wrench } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { applyFix, changesFlow } from "../../lib/fixes";
-import { getStep, helperOf, renameStepId, toIdent, toolOf, updateSettings, updateStep } from "../../lib/spec";
+import { getSetting, getStep, helperOf, renameStepId, setSetting, toIdent, toolOf, updateStep } from "../../lib/spec";
 import type { Issue } from "../../lib/types";
 import { cn, preview } from "../../lib/utils";
-import { useStepInfo } from "../../state/catalog";
+import { useStepInfoFor } from "../../state/catalog";
 import { useCan } from "../../state/auth";
 import { useCheck } from "../../state/check";
 import { useCopilot } from "../../state/copilot";
@@ -17,6 +17,7 @@ import { CodeView } from "../CodeView";
 import { Button, Field, Input, Locked, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "../ui";
 import { isVisible, renderControl } from "./fields";
 import { FlowDataEditor, FlowRunSettings, RunPolicySection } from "./FlowSettings";
+import { CustomStepVersion } from "./CustomStepVersion";
 
 /** Form kinds made of several inputs: their label and problems belong to the whole group. */
 const GROUP_KINDS = new Set([
@@ -137,7 +138,7 @@ function StepRunResult({ stepId }: { stepId: string }) {
 function StepPanel({ stepId }: { stepId: string }) {
   const step = useFlow((s) => s.spec?.steps.find((x) => x.id === stepId));
   const apply = useFlow((s) => s.apply);
-  const info = useStepInfo(step?.type);
+  const info = useStepInfoFor(step);
   const mode = useUi((s) => s.mode);
   const focusSetting = useUi((s) => s.focusSetting);
   const analysis = useCheck((s) => s.analysis);
@@ -198,13 +199,13 @@ function StepPanel({ stepId }: { stepId: string }) {
       >
         {renderControl({
           field: f,
-          value: step.settings[f.key],
+          value: getSetting(step.settings, f.key),
           settings: step.settings,
           fields,
           upstream,
           id: `${stepId}-${f.key}`,
           stepId,
-          onChange: (value) => apply((s) => updateSettings(s, stepId, { [f.key]: value }), `${stepId}:${f.key}`),
+          onChange: (value) => apply((s) => setSetting(s, stepId, f.key, value), `${stepId}:${f.key}`),
         })}
       </Field>
     </div>
@@ -258,6 +259,7 @@ function StepPanel({ stepId }: { stepId: string }) {
             </Field>
           </div>
         )}
+        {step.type === "custom" && <CustomStepVersion stepId={stepId} />}
         <IssueList issues={issues} compact askCopilot />
         <StepRunResult stepId={stepId} />
         {canEdit && IMPROVABLE.has(step.type) && (

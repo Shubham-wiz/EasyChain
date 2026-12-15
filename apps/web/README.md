@@ -30,6 +30,7 @@ In development, Vite proxies `/api` to `EASYCHAIN_API` (default `http://127.0.0.
 | `#/inbox`, `#/inbox/{id}` | Everything waiting for a person: approvals, answers, tool approvals (works on phones) |
 | `#/knowledge`, `#/knowledge/{id}` | Knowledge Bases: documents, chunk preview, test search |
 | `#/skills`, `#/skills/{name}`, `#/skills/new` | The Skills library: workspace and built-in skills, editing SKILL.md and its files |
+| `#/steps`, `#/steps/{id}` | Custom steps: the workspace's own (files, form preview, tests, publish, share), the installed ones, and those shared on the server (review, install); importing a `.easystep` file ([docs/custom-steps.md](../../docs/custom-steps.md)) |
 
 ## How the code is organised
 

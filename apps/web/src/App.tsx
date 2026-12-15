@@ -1,5 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { CustomSteps } from "./components/CustomSteps";
 import { Dashboard } from "./components/Dashboard";
 import { Editor } from "./components/Editor";
 import { Home } from "./components/Home";
@@ -17,6 +18,7 @@ interface Route {
   inbox: string | null | undefined;
   knowledge?: string | null;
   skills?: string | null;
+  steps?: string | null;
   dashboard?: boolean;
 }
 
@@ -28,6 +30,8 @@ function parseHash(): Route {
   if (/^#\/dashboard/.test(window.location.hash)) return { flowId: null, tryIt: false, inbox: undefined, dashboard: true };
   const skills = /^#\/skills(?:\/([a-z0-9-]+))?/.exec(window.location.hash);
   if (skills) return { flowId: null, tryIt: false, inbox: undefined, skills: skills[1] ?? null };
+  const steps = /^#\/steps(?:\/([a-z0-9-]+))?/.exec(window.location.hash);
+  if (steps) return { flowId: null, tryIt: false, inbox: undefined, steps: steps[1] ?? null };
   const match = /^#\/flows\/([a-z0-9-]+)(\?try=1)?/.exec(window.location.hash);
   return match ? { flowId: match[1], tryIt: !!match[2], inbox: undefined } : { flowId: null, tryIt: false, inbox: undefined };
 }
@@ -96,6 +100,7 @@ function Page({ route }: { route: Route }) {
   if (route.inbox !== undefined) return <Inbox focus={route.inbox} onHome={() => navigate(null)} />;
   if (route.knowledge !== undefined) return <Knowledge id={route.knowledge} />;
   if (route.skills !== undefined) return <Skills name={route.skills} />;
+  if (route.steps !== undefined) return <CustomSteps id={route.steps} />;
   if (route.dashboard) return <Dashboard />;
   return route.flowId ? (
     <Editor key={route.flowId} flowId={route.flowId} tryIt={route.tryIt} onHome={() => navigate(null)} />

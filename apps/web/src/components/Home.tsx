@@ -9,6 +9,7 @@ import { ImportFlowDialog } from "./dialogs/ImportFlowDialog";
 import { SettingsDialog } from "./dialogs/SettingsDialog";
 import { DashboardLink } from "./Dashboard";
 import { KnowledgeLink } from "./Knowledge";
+import { CustomStepsLink } from "./CustomSteps";
 import { SkillsLink } from "./Skills";
 import { InboxLink } from "./TopBar";
 import { Badge, Button } from "./ui";
@@ -55,6 +56,7 @@ export function Home({ open }: { open: (flowId: string, opts?: { tryIt?: boolean
             <DashboardLink />
             <KnowledgeLink />
             <SkillsLink />
+            <CustomStepsLink />
             <InboxLink />
             <Button variant="ghost" size="sm" onClick={() => openSettings()}>
               <Settings size={14} /> Settings

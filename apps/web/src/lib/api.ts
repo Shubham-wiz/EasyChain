@@ -1,16 +1,19 @@
 import type { Proposal, TestCase } from "./copilot";
-import type { AccessKey, Dashboard, InstructionsFields, OptimisationDetail, OptimisationSummary, TracingSettings, TracingState, EnvironmentId, EnvironmentInfo, GatewaySettings, GatewayState, Spending, SpendingBy, SpendingPeriod, Publication, PublishState, TestRunDetail, TestRunResult, TestRunSummary, TestSetInfo, WorkspaceInfo, ApiKeyInfo, AuditPage, AuthStatus, NetworkSettings, SsoProvider, SsoSettings, Me, NewApiKey, Person, Role, Catalog, CheckResult, ChunkPreview, CompileResult, DataField, FlowListItem, FlowSpec, FlowVersion, ImportedFlow, ImportPreview, InboxItem, Issue, KnowledgeBase, KnowledgeDocument, KnowledgeHit, McpServer, McpSettings, McpTool, NotificationSettings, OpenApiInspection, RunEvent, RunSummary, SandboxSettings, SandboxStatus, SavePoint, SecretInfo, Skill, SkillSummary, Step, TemplateInfo, ThreadInfo, Trigger, TriggerKind } from "./types";
+import type { CaseRunResult, CustomStepDetail, CustomStepImportPreview, CustomStepReview, CustomStepsList, FormDiff, RegistryPackage, StepPackage, AccessKey, Dashboard, InstructionsFields, OptimisationDetail, OptimisationSummary, TracingSettings, TracingState, EnvironmentId, EnvironmentInfo, GatewaySettings, GatewayState, Spending, SpendingBy, SpendingPeriod, Publication, PublishState, TestRunDetail, TestRunResult, TestRunSummary, TestSetInfo, WorkspaceInfo, ApiKeyInfo, AuditPage, AuthStatus, NetworkSettings, SsoProvider, SsoSettings, Me, NewApiKey, Person, Role, Catalog, CheckResult, ChunkPreview, CompileResult, DataField, FlowListItem, FlowSpec, FlowVersion, ImportedFlow, ImportPreview, InboxItem, Issue, KnowledgeBase, KnowledgeDocument, KnowledgeHit, McpServer, McpSettings, McpTool, NotificationSettings, OpenApiInspection, RunEvent, RunSummary, SandboxSettings, SandboxStatus, SavePoint, SecretInfo, Skill, SkillSummary, Step, TemplateInfo, ThreadInfo, Trigger, TriggerKind } from "./types";
 
 export class ApiError extends Error {
   status: number;
   problems: string[];
   /** What to do: "sign_in" (401), "role" (403: an Owner can change your role), "workspace" (403: not in that workspace). */
   action?: string;
-  constructor(status: number, message: string, problems: string[] = [], action?: string) {
+  /** The whole answer, for what else it says (a custom step's failed test cases, say). */
+  body: Record<string, unknown>;
+  constructor(status: number, message: string, problems: string[] = [], action?: string, body: Record<string, unknown> = {}) {
     super(message);
     this.status = status;
     this.problems = problems;
     this.action = action;
+    this.body = body;
   }
 }
 
@@ -67,7 +70,7 @@ export function whenWorkspaceGone(handler: (() => void) | null) {
 function failed(status: number, body: { message?: string; problems?: string[]; action?: string }, fallback: string): ApiError {
   if (status === 401 && body.action === "sign_in") signedOut?.();
   if (status === 403 && body.action === "workspace" && workspace) workspaceGone?.();
-  return new ApiError(status, body.message ?? fallback, body.problems ?? [], body.action);
+  return new ApiError(status, body.message ?? fallback, body.problems ?? [], body.action, body as Record<string, unknown>);
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -296,6 +299,57 @@ export const api = {
     request<{ revoked: string }>(`/api/flows/${encodeURIComponent(flowId)}/keys/${encodeURIComponent(keyId)}`, { method: "DELETE" }),
   addTestCases: (flowId: string, cases: TestCase[]) =>
     request<{ added: number; total: number }>(`/api/flows/${encodeURIComponent(flowId)}/tests`, { method: "POST", ...json({ cases }) }),
+  // Custom steps (docs/custom-steps.md)
+  customSteps: () => request<CustomStepsList>("/api/custom-steps"),
+  customStepRegistry: () => request<{ packages: RegistryPackage[] }>("/api/custom-steps/registry").then((r) => r.packages),
+  customStep: (id: string) => request<CustomStepDetail>(`/api/custom-steps/${encodeURIComponent(id)}`),
+  createCustomStep: (id: string, name?: string) =>
+    request<{ id: string; package: StepPackage; files: Record<string, string> }>("/api/custom-steps", { method: "POST", ...json({ id, name: name || undefined }) }),
+  saveCustomStep: (id: string, files: Record<string, string>) =>
+    request<Pick<CustomStepDetail, "problems" | "files" | "package" | "form" | "defaults"> & { saved: boolean }>(`/api/custom-steps/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      ...json({ files }),
+    }),
+  deleteCustomStep: (id: string) => request<{ deleted: boolean }>(`/api/custom-steps/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  testCustomStep: (id: string, files: Record<string, string>, target: ExportTarget = "python") =>
+    request<{ results: CaseRunResult[]; passed: number; total: number; target: string }>(`/api/custom-steps/${encodeURIComponent(id)}/test`, {
+      method: "POST",
+      ...json({ files, target }),
+    }),
+  publishCustomStep: (id: string, files: Record<string, string>) =>
+    request<{ id: string; version: string; tests: { passed: number; total: number }; next_version: string }>(`/api/custom-steps/${encodeURIComponent(id)}/publish`, {
+      method: "POST",
+      ...json({ files }),
+    }),
+  shareCustomStep: (id: string, version: string, shared: boolean) =>
+    request<{ shared: boolean }>(`/api/custom-steps/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/share`, { method: shared ? "POST" : "DELETE" }),
+  customStepVersion: (id: string, version: string) =>
+    request<CustomStepReview>(`/api/custom-steps/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}`),
+  installCustomStep: (id: string, version: string) =>
+    request<{ installed: boolean; added: boolean }>(`/api/custom-steps/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/install`, { method: "POST" }),
+  uninstallCustomStep: (id: string, version: string) =>
+    request<{ removed: boolean }>(`/api/custom-steps/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/install`, { method: "DELETE" }),
+  customStepDiff: (id: string, before: string, after: string) =>
+    request<FormDiff>(`/api/custom-steps/${encodeURIComponent(id)}/diff?before=${encodeURIComponent(before)}&after=${encodeURIComponent(after)}`),
+  previewCustomStepFile: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<CustomStepImportPreview>("/api/custom-steps/import/preview", { method: "POST", body: form });
+  },
+  importCustomStepFile: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ id: string; version: string; outcome: string; installed: boolean }>("/api/custom-steps/import", { method: "POST", body: form });
+  },
+  async customStepFile(id: string, version: string): Promise<Blob> {
+    const res = await fetch(`/api/custom-steps/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/file`, { headers: workspaceHeader() });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw failed(res.status, body, "Download failed");
+    }
+    return res.blob();
+  },
+
   skills: () => request<{ skills: SkillSummary[] }>("/api/skills").then((r) => r.skills),
   skill: (name: string) => request<Skill>(`/api/skills/${encodeURIComponent(name)}`),
   saveSkill: (name: string, files: Record<string, string>) =>

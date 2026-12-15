@@ -10,6 +10,7 @@ import { useRun } from "../state/run";
 import { useUi } from "../state/ui";
 import { useInboxCount } from "./Inbox";
 import { KnowledgeLink } from "./Knowledge";
+import { CustomStepsLink } from "./CustomSteps";
 import { SkillsLink } from "./Skills";
 import { IssueList } from "./inspector/Inspector";
 import { Button, Tooltip } from "./ui";
@@ -119,6 +120,7 @@ export function TopBar({ onHome }: { onHome: () => void }) {
         <ProblemsButton />
         <KnowledgeLink />
         <SkillsLink />
+        <CustomStepsLink />
         <InboxLink />
         {canEdit && (
           <>

@@ -4,7 +4,7 @@ import { memo, useMemo } from "react";
 import { exitLabels, HAS_TOOLS, helperOf, TOOL_TYPES, toolOf } from "../../lib/spec";
 import type { Step } from "../../lib/types";
 import { cn, formatCost, formatMs, formatTokens } from "../../lib/utils";
-import { useStepInfo } from "../../state/catalog";
+import { useStepInfoFor } from "../../state/catalog";
 import { useCheck } from "../../state/check";
 import { useCopilot, useShown } from "../../state/copilot";
 import { useRun } from "../../state/run";
@@ -23,7 +23,7 @@ function useStepView(id: string) {
     const leadId = helperOf(s, id);
     return leadId ? s.steps.find((x) => x.id === leadId)?.name || leadId : null;
   });
-  const info = useStepInfo(step?.type);
+  const info = useStepInfoFor(step);
   const run = useRun((s) => s.steps[id]);
   const allIssues = useCheck((s) => s.issues);
   const upstream = useCheck((s) => s.analysis?.upstream[id]);

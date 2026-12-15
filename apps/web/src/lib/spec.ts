@@ -52,8 +52,18 @@ export function uniqueName(base: string, taken: Set<string>): string {
   return `${base}_${n}`;
 }
 
+/** The Flow Data fields a custom step writes with its default values ("{save_as}" → its value). */
+export function customWrites(info: StepTypeInfo): string[] {
+  const values = ((info.defaults as { values?: Record<string, unknown> }).values ?? {}) as Record<string, unknown>;
+  return (info.writes ?? []).map((w) => {
+    const ref = /^\{([a-z_][a-z0-9_]*)\}$/.exec(w);
+    return ref ? String(values[ref[1]] ?? "") : w;
+  });
+}
+
 export function createStep(info: StepTypeInfo, spec: FlowSpec, extraFields: string[] = []): Step {
-  const taken = usedNames(spec, extraFields);
+  // A step's id can't be a Flow Data field, its own included ("Word count" writes word_count).
+  const taken = usedNames(spec, [...extraFields, ...(info.type === "custom" ? customWrites(info) : [])]);
   const settings = clone(info.defaults) as Record<string, unknown>;
   const name = info.default_name;
   let baseId = toIdent(name);
@@ -81,6 +91,33 @@ export function updateStep(spec: FlowSpec, id: string, patch: Partial<Omit<Step,
   const step = next.steps.find((s) => s.id === id);
   if (step) Object.assign(step, patch);
   return next;
+}
+
+/** A setting's value; "values.mode" reads one key inside an object setting (a custom step's
+ * form values). */
+export function getSetting(settings: Record<string, unknown> | undefined, key: string): any {
+  if (!settings) return undefined;
+  const dot = key.indexOf(".");
+  if (dot < 0) return settings[key];
+  const inner = settings[key.slice(0, dot)];
+  return inner && typeof inner === "object" ? (inner as Record<string, unknown>)[key.slice(dot + 1)] : undefined;
+}
+
+/** Set one setting ("values.mode": one key inside an object setting). */
+export function setSetting(spec: FlowSpec, id: string, key: string, value: unknown): FlowSpec {
+  const dot = key.indexOf(".");
+  if (dot < 0) return updateSettings(spec, id, { [key]: value });
+  const outer = key.slice(0, dot);
+  const current = (getStep(spec, id)?.settings[outer] ?? {}) as Record<string, unknown>;
+  return updateSettings(spec, id, { [outer]: { ...current, [key.slice(dot + 1)]: value } });
+}
+
+/** A custom step's form values moved to another version: keep what is still on its form, and
+ * take the new form's defaults for the rest (custom_steps.carry_values in Python). */
+export function carryValues(values: Record<string, unknown>, defaults: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(defaults)) out[key] = key in values ? values[key] : value;
+  return out;
 }
 
 export function updateSettings(spec: FlowSpec, id: string, patch: Record<string, unknown>): FlowSpec {
@@ -351,10 +388,10 @@ function shiftRight(spec: FlowSpec, fromX: number, by: number, except: string): 
 export function renameVariable(spec: FlowSpec, stepId: string, setting: string, from: string, to: string): FlowSpec {
   const step = getStep(spec, stepId);
   if (!step) return spec;
-  const value = step.settings[setting];
+  const value = getSetting(step.settings, setting);
   if (typeof value === "string") {
     const replaced = value.includes(`{${from}}`) ? value.split(`{${from}}`).join(`{${to}}`) : value === from ? to : value;
-    return updateSettings(spec, stepId, { [setting]: replaced });
+    return setSetting(spec, stepId, setting, replaced);
   }
   if (setting === "headers" && value && typeof value === "object") {
     const headers = Object.fromEntries(

@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { NODE_WIDTH, addStep, clone, createStep, exitLabels, getStep, hasExits, insertPattern, nextFreePosition } from "../lib/spec";
 import type { StepTypeInfo, TemplateInfo } from "../lib/types";
 import { cn } from "../lib/utils";
-import { useCatalog } from "../state/catalog";
+import { entryKey, inPalette, useCatalog } from "../state/catalog";
 import { useCheck } from "../state/check";
 import { useFlow } from "../state/flow";
 import { useUi } from "../state/ui";
@@ -135,6 +135,7 @@ export function StepLibrary() {
         steps: catalog.steps.filter(
           (s) =>
             s.category === cat.id &&
+            inPalette(s) &&
             (mode === "pro" || s.beginner) &&
             (!q || `${s.label} ${s.summary} ${s.technical}`.toLowerCase().includes(q)),
         ),
@@ -166,14 +167,14 @@ export function StepLibrary() {
               {group.steps.map((info) => {
                 const Icon = iconFor(info.icon);
                 return (
-                  <li key={info.type}>
+                  <li key={entryKey(info)}>
                     <Tooltip content={info.summary} side="right">
                       <button
                         type="button"
                         draggable
-                        data-testid={`library-${info.type}`}
+                        data-testid={`library-${entryKey(info)}`}
                         onDragStart={(e) => {
-                          e.dataTransfer.setData(STEP_MIME, info.type);
+                          e.dataTransfer.setData(STEP_MIME, entryKey(info));
                           e.dataTransfer.effectAllowed = "move";
                         }}
                         onClick={() => addStepFromLibrary(info)}
@@ -184,7 +185,8 @@ export function StepLibrary() {
                         </span>
                         <span className="min-w-0">
                           <span className="block text-[13px] font-medium">{info.label}</span>
-                          {mode === "pro" && <span className="block truncate font-mono text-[10px] text-faint">{info.technical}</span>}
+                          {info.package && <span className="block truncate text-[10px] text-faint">Custom step · {info.version}</span>}
+                          {mode === "pro" && !info.package && <span className="block truncate font-mono text-[10px] text-faint">{info.technical}</span>}
                         </span>
                       </button>
                     </Tooltip>

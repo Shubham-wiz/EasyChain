@@ -10,7 +10,7 @@ import type { Fix } from "./types";
 
 // Fixes that open a page, retry or switch the stand-in on, without changing the flow: offered
 // to a role that can't change flows too.
-const LEAVES_THE_FLOW = new Set(["add_key", "add_secret", "open_settings", "use_stand_in", "retry", "reconnect", "focus_setting"]);
+const LEAVES_THE_FLOW = new Set(["add_key", "add_secret", "open_settings", "use_stand_in", "retry", "reconnect", "focus_setting", "open_custom_steps"]);
 
 export function changesFlow(fix: Fix): boolean {
   return !LEAVES_THE_FLOW.has(fix.kind);
@@ -40,6 +40,10 @@ export function applyFix(fix: Fix, stepId?: string, rerun?: () => void) {
     case "reconnect":
       // The run's event stream dropped: show the run again from the server and follow it.
       void attachRun(String(p.run_id)).catch(() => undefined);
+      return;
+    case "open_custom_steps":
+      // A custom step that isn't installed here: the Custom steps page, at its package.
+      window.location.hash = p.package ? `#/steps/${String(p.package)}` : "#/steps";
       return;
     case "focus_setting":
       if (stepId) ui.focus(stepId, String(p.key));
