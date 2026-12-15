@@ -162,6 +162,8 @@ def text_fields(spec: FlowSpec, step_id: str) -> dict[str, Any]:
     step = _step(spec, step_id)
     if step is None:
         raise OptimiseError(f"There's no step “{step_id}” in this flow (any more).")
+    if step.type not in TEXT_TYPES:
+        raise OptimiseError(f"“{_label(step)}” has no instructions to improve (any more).")
     s = step.settings
     if step.type == "instructions":
         return {
@@ -778,6 +780,18 @@ class Optimisation:
         if self._save is not None:
             await self._save(self.state, phase)
 
+    async def _budget(self) -> None:
+        """Stop with a plain message when a model gateway budget is used up."""
+        if self.check_budget is None:
+            return
+        try:
+            await self.check_budget()
+        except BudgetReached as exc:
+            raise OptimiseError(
+                f"{exc} The results so far are kept. An Owner can raise the budget in Settings → "
+                "Model gateway."
+            ) from None
+
     async def _tick(self) -> None:
         self.done += 1
         if self._progress is not None:
@@ -792,14 +806,7 @@ class Optimisation:
             for _ in range(max(1, self.settings.repeat)):
                 if self.stopped():
                     return None
-                if self.check_budget is not None:
-                    try:
-                        await self.check_budget()
-                    except BudgetReached as exc:
-                        raise OptimiseError(
-                            f"{exc} The results so far are kept; an Owner can raise the budget "
-                            "in Settings → Model gateway."
-                        ) from None
+                await self._budget()
                 result = await self.run_case(flow, case)
                 runs.append(result.to_dict())
                 cost = result.metrics.get("cost")
@@ -844,11 +851,8 @@ class Optimisation:
             await self.save("suggesting")
             if self.stopped():
                 return "stopped"
-            if self.check_budget is not None and settings.model is not None:
-                try:
-                    await self.check_budget()
-                except BudgetReached as exc:
-                    raise OptimiseError(f"{exc} An Owner can raise the budget.") from None
+            if settings.model is not None:
+                await self._budget()
             shown = shown_cases(self.cases, baseline["cases"], split["shown"])
             found = await asyncio.to_thread(
                 suggest,
@@ -863,6 +867,9 @@ class Optimisation:
             )
             state["model"], state["canned"] = found.model, found.canned
             state["suggestion_cost"] = found.cost
+            spent = state.setdefault("spent", {"cost": 0.0, "case_runs": 0})
+            if spent["cost"] is not None:
+                spent["cost"] = None if found.cost is None else round(spent["cost"] + found.cost, 6)
             if found.canned:
                 state["notes"].append(STAND_IN_NOTE)
             candidates, left_out = [], []
