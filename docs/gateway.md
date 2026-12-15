@@ -38,6 +38,7 @@ the figures are the same as adding up each call.
   [published flows](publish.md);
 - kept Test Runs (shown as *flow · Test Runs*);
 - Test Sets run in the Tests tab (*flow · Tests tab*);
+- [improving instructions](optimise.md): its cases and the model writing suggestions (*flow · Improving instructions*);
 - the AI judge;
 - the copilot.
 
@@ -61,7 +62,7 @@ A budget limits what model calls may cost **a day or a month** (in UTC). You can
 | Budget | Counts |
 |---|---|
 | **Workspace** | every call in the workspace |
-| **Drafts** | runs of flows that aren't published, the Tests tab, Test Runs not in an environment, the copilot |
+| **Drafts** | runs of flows that aren't published, the Tests tab, Test Runs not in an environment, improving instructions, the copilot |
 | **Development**, **Staging**, **Production** | runs of flows published there, and Test Runs started in them |
 
 A call counts toward the Workspace budget and toward its own scope's budget.

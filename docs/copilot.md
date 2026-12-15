@@ -44,6 +44,8 @@ With no key at all, the **stand-in copilot** shows an example: the template clos
 words, as a proposal, with three of its Test Set cases. It can't fix problems; use the
 problem's own fix button, or add an API key.
 
+The same model writes the suggestions when [improving a step's instructions](optimise.md).
+
 ## How a proposal is made
 
 ```

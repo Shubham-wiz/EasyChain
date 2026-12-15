@@ -34,7 +34,8 @@ on :5173.
 | `easychain export FLOW -o DIR [--target js] [--zip]` | Write a standalone LangGraph project (code, `requirements.txt`, `langgraph.json`, the flow); `--target js` writes a LangGraph.js project in TypeScript ([docs/export-js.md](../docs/export-js.md)). |
 | `easychain import FILE [-o FLOW]` | Make a flow from LangGraph Python (an Easy Chain export comes back exactly) or a Langflow or Flowise export; nothing in the file runs. Lists what didn't map ([docs/import.md](../docs/import.md)). |
 | `easychain run FLOW -i key=value [--stand-in]` | Run a flow and print the result. Ask a Human and tool approvals are answered in the terminal. |
-| `easychain test TESTS.yaml [--stand-in] [--var k=v] [--target js]` | Run a Test Set against its flow; `--target js` runs its LangGraph.js export in Node.js 22+. |
+| `easychain test TESTS.yaml [--stand-in] [--var k=v] [--target js] [--model P:M]` | Run a Test Set against its flow; `--target js` runs its LangGraph.js export in Node.js 22+; `--model` runs every AI step with one model, e.g. a local one ([docs/testing.md](../docs/testing.md)). |
+| `easychain optimise FLOW --step ID [--tests FILE] [--candidates N] [--model …]` | Suggest better instructions for a step from its Test Set, scored and ranked, with diffs. Changes nothing ([docs/optimise.md](../docs/optimise.md)). |
 | `easychain schema [-o FILE]` | Print the flow spec JSON Schema. |
 | `easychain templates` | List the starter templates. |
 | `easychain dev [--port N]` | Start the app: API, web app and a worker in one process. |
@@ -66,6 +67,7 @@ src/easychain/
   testsets.py    Test Sets: run cases, apply checks
   skills.py      the Skills library (Agent Skills folders in <workspace>/skills/, and built-in ones)
   copilot.py     the describe-it copilot: a flow from words, checked, as separate changes
+  optimise.py    better instructions for a step from its Test Set: held-out cases, suggestions, scores
   providers.py   the 14 model providers, their models, prices and keys; embedding models
 ```
 
@@ -238,6 +240,7 @@ See [docs/import.md](../docs/import.md).
 | `EASYCHAIN_JS_CACHE` | Where `easychain test --target js` keeps the LangGraph.js npm packages (default: `easychain/js` in the system's cache folder). |
 | `EASYCHAIN_ALLOWED_HOSTS` | More host names the API answers to (comma-separated; `*.example.com`; `*` for any), e.g. behind a reverse proxy. |
 | `EASYCHAIN_MODEL_CALLS_DAYS` | How many days each model call is kept, for every workspace (otherwise Settings → Model gateway; a year by default). `0` keeps them for ever; at least 31. Older calls stay in daily totals. See [docs/gateway.md](../docs/gateway.md#how-long-model-calls-are-kept). |
+| `EASYCHAIN_OPTIMISE_MAX_RUNS` | The most case runs one optimisation may make (default 200). See [docs/optimise.md](../docs/optimise.md#what-it-costs). |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, … | Provider keys (or set them in the app; they go in the vault). |
 
 ## Tests

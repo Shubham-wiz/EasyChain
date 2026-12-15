@@ -14,7 +14,7 @@ Every request that changes something and succeeds is recorded:
 
 | Kind | Recorded |
 |---|---|
-| Flows | made, saved, deleted, test cases added |
+| Flows | made, saved, deleted, test cases added; instructions improved, stopped and a suggestion applied ([optimise.md](optimise.md)) |
 | Runs | started, stopped, answered, carried on, re-run from a Save Point |
 | Inbox | answered |
 | Triggers | added, changed, removed, and each run a webhook or upload started |

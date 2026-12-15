@@ -183,6 +183,13 @@ marked **Flaky**. With the stand-in AI, one run is enough.
 A Test Run keeps a copy of the cases it ran, so changing the Test Set afterwards doesn't
 change what an old run says.
 
+## Improving instructions
+
+Under **Improve instructions**, the Test Set can also suggest better instructions for a step:
+rewrites of its wording, rules and examples, each scored with the cases and shown as a diff.
+Half the cases are held out from the model that writes them, so the scores are fair. Nothing
+changes until you apply one. See [optimise.md](optimise.md).
+
 ## On the command line
 
 ```bash
@@ -199,6 +206,8 @@ AI answers it exactly as it answers the Python.
 Each case shows ✓ or ✗, what failed, and (with –) what was skipped. The exit code is 0 only
 when every case passed. For CI, `easychain eval` compares the run with a baseline instead, so
 only what got worse fails ([ci.md](ci.md)).
+`easychain optimise FLOW --step ID` suggests better instructions for a step from its Test
+Set, scored and ranked, and changes nothing ([optimise.md](optimise.md#on-the-command-line)).
 
 ### With a model on your own computer
 
@@ -235,6 +244,8 @@ GET  /api/flows/{id}/test-runs   (Viewers)  → {runs: [{id, status, progress, s
 GET  /api/test-runs/{run_id}     (Viewers)  → … cases: [{name, runs, passed, pass_rate, flaky, failures, seconds, cost}], comparison
 POST /api/test-runs/{run_id}/baseline  (Editors)
 ```
+
+Improving instructions has its own endpoints ([optimise.md](optimise.md#the-api)).
 
 - Saving checks every case first. A problem gets a `422` that says which case and what is
   wrong: two cases with one name, `inputs` that aren't a mapping, a check that doesn't exist.
