@@ -6,6 +6,7 @@ import type { DiffRow, OptimisationDetail, OptimisationSummary, OptimiseCandidat
 import { cn, timeAgo } from "../../lib/utils";
 import { useCan } from "../../state/auth";
 import { useFlow } from "../../state/flow";
+import { isLive, liveSession, saveNow } from "../../state/live";
 import { useUi } from "../../state/ui";
 import { Badge, Button, Dialog, Select, Switch } from "../ui";
 
@@ -161,14 +162,13 @@ function Detail({ summary, canEdit, onChange }: { summary: OptimisationSummary; 
     try {
       const flow = useFlow.getState();
       // The server checks the step's saved text: save what's on the canvas first.
-      if (flow.flowId === detail.flow_id && flow.spec && flow.saveState !== "saved") {
-        await api.saveFlow(detail.flow_id, flow.spec);
-        flow.setSaveState("saved");
-      }
-      const done = await api.applySuggestion(detail.id, c.number);
+      if (flow.flowId === detail.flow_id && flow.spec) await saveNow();
+      // Editing together, the server makes the change in the flow's room and it arrives here
+      // as this person's change (theirs to undo); otherwise it is made here too.
+      const done = await api.applySuggestion(detail.id, c.number, flow.flowId === detail.flow_id ? liveSession() : null);
       const fields = done.fields ?? c.fields;
       const now = useFlow.getState();
-      if (now.flowId === detail.flow_id && now.spec) {
+      if (now.flowId === detail.flow_id && now.spec && !isLive()) {
         const step = now.spec.steps.find((s) => s.id === done.step);
         const same = step && Object.entries(fields).every(([k, v]) => JSON.stringify(step.settings[k]) === JSON.stringify(v));
         // One undo step, like any edit: Undo puts the old text back (and saves it).
@@ -387,11 +387,7 @@ export function Optimise({ flowId, disabled, variables, cases, standIn }: { flow
               setError(null);
               try {
                 // It improves the saved flow: save what's on the canvas first.
-                const flow = useFlow.getState();
-                if (flow.flowId === flowId && flow.spec && flow.saveState !== "saved") {
-                  await api.saveFlow(flowId, flow.spec);
-                  flow.setSaveState("saved");
-                }
+                if (useFlow.getState().flowId === flowId) await saveNow();
                 const made = await api.startOptimisation(flowId, { step: chosen, candidates, repeat, hold_out: holdOut ? 0.5 : 0, variables });
                 setOpen(made.id);
                 load();

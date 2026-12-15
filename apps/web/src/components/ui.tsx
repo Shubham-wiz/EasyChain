@@ -8,16 +8,20 @@ import { CircleHelp, Eye, EyeOff, X } from "lucide-react";
 import {
   createContext,
   forwardRef,
+  useCallback,
   useContext,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type ForwardedRef,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
+import { textChange } from "../lib/collab/model";
 import { cn } from "../lib/utils";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline";
@@ -75,12 +79,44 @@ function useFieldAria(id: string | undefined): { "aria-describedby"?: string; "a
   return { "aria-describedby": field.describedBy, "aria-invalid": field.invalid || undefined };
 }
 
+/**
+ * Keeps the caret where it was when the text of a focused box changes from elsewhere (someone
+ * else typing in the same box, docs/collaboration.md), instead of it jumping to the end.
+ */
+function useKeepCaret<T extends HTMLInputElement | HTMLTextAreaElement>(value: unknown, forwarded: ForwardedRef<T>) {
+  const el = useRef<T | null>(null);
+  const before = useRef<{ text: string; start: number; end: number } | null>(null);
+  const node = el.current;
+  // During render the box still shows the old text: note where the caret is in it.
+  if (typeof value === "string" && node && node === document.activeElement && node.value !== value && node.selectionStart !== null) {
+    before.current = { text: node.value, start: node.selectionStart, end: node.selectionEnd ?? node.selectionStart };
+  }
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = null;
+    const box = el.current;
+    if (!was || !box || typeof value !== "string" || box !== document.activeElement) return;
+    const [start, end, inserted] = textChange(was.text, value);
+    const map = (p: number) => (p <= start ? p : p >= end ? p + inserted.length - (end - start) : start + inserted.length);
+    box.setSelectionRange(map(was.start), map(was.end));
+  }, [value]);
+  return useCallback(
+    (instance: T | null) => {
+      el.current = instance;
+      if (typeof forwarded === "function") forwarded(instance);
+      else if (forwarded) forwarded.current = instance;
+    },
+    [forwarded],
+  );
+}
+
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
   ref,
 ) {
   const aria = useFieldAria(props.id);
-  return <input ref={ref} className={cn(fieldBase, "h-9", className)} {...aria} {...props} />;
+  const keep = useKeepCaret(props.value, ref);
+  return <input ref={keep} className={cn(fieldBase, "h-9", className)} {...aria} {...props} />;
 });
 
 /**
@@ -270,7 +306,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   ref,
 ) {
   const aria = useFieldAria(props.id);
-  return <textarea ref={ref} className={cn(fieldBase, "min-h-20 py-2 leading-relaxed", className)} {...aria} {...props} />;
+  const keep = useKeepCaret(props.value, ref);
+  return <textarea ref={keep} className={cn(fieldBase, "min-h-20 py-2 leading-relaxed", className)} {...aria} {...props} />;
 });
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(

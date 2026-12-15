@@ -1285,3 +1285,20 @@ export interface FormDiff {
   network: { before: boolean; after: boolean };
   requirements: { before: string[]; after: string[] };
 }
+
+/** A comment on a step and its replies (docs/collaboration.md). */
+export interface CommentReply {
+  id: string;
+  body: string;
+  author: string;
+  author_id: string | null;
+  /** When, in seconds since 1970. */
+  at: number;
+}
+
+export interface CommentThread extends CommentReply {
+  step: string;
+  resolved_at: number | null;
+  resolved_by: string | null;
+  replies: CommentReply[];
+}

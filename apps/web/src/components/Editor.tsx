@@ -6,10 +6,14 @@ import { copySteps, pasteSteps, type Clipboard } from "../lib/spec";
 import type { FlowSpec } from "../lib/types";
 import { can, useCan, useRoleNote } from "../state/auth";
 import { useCheck } from "../state/check";
+import { useComments } from "../state/comments";
 import { redo, undo, useFlow } from "../state/flow";
+import { flushLive, savedBase, savesTheOldWay, setSavedBase, startLive, useLive } from "../state/live";
 import { attachRun, tryRun, useRun } from "../state/run";
 import { type RightTab, useUi } from "../state/ui";
 import { Canvas } from "./canvas/Canvas";
+import { CommentsPanel } from "./collab/CommentsPanel";
+import { LiveNotice } from "./collab/Presence";
 import { ExportDialog } from "./dialogs/ExportDialog";
 import { ImportApiDialog } from "./dialogs/ImportApiDialog";
 import { SettingsDialog } from "./dialogs/SettingsDialog";
@@ -31,16 +35,18 @@ function isTyping(target: EventTarget | null): boolean {
   return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || !!el.closest(".monaco-editor");
 }
 
-/** Save, check and compile in the background as the flow changes. */
+/** Save, check and compile in the background as the flow changes. While the flow's room is
+ * open (state/live.ts) changes go through it; otherwise they are saved here as before. */
 function useBackgroundSync() {
   const spec = useFlow((s) => s.spec);
   const flowId = useFlow((s) => s.flowId);
   const saveState = useFlow((s) => s.saveState);
+  const live = useLive((s) => s.status);
   // Edits waiting for the save timer.
   const pending = useRef<{ flowId: string; spec: FlowSpec } | null>(null);
 
   useEffect(() => {
-    if (!spec || !flowId || saveState !== "unsaved") {
+    if (!spec || !flowId || saveState !== "unsaved" || !savesTheOldWay()) {
       pending.current = null;
       return;
     }
@@ -49,7 +55,8 @@ function useBackgroundSync() {
       pending.current = null;
       useFlow.getState().setSaveState("saving");
       try {
-        await api.saveFlow(flowId, spec);
+        await api.saveFlow(flowId, spec, { base: savedBase() });
+        setSavedBase(spec);
         if (useFlow.getState().spec === spec) useFlow.getState().setSaveState("saved");
         else useFlow.getState().setSaveState("unsaved");
       } catch (err) {
@@ -57,16 +64,17 @@ function useBackgroundSync() {
       }
     }, 700);
     return () => clearTimeout(t);
-  }, [spec, flowId, saveState]);
+  }, [spec, flowId, saveState, live]);
 
   // Leaving the flow (another flow, another page, closing the tab) saves pending edits now
   // instead of dropping them with the timer.
   useEffect(() => {
     const flush = (keepalive: boolean) => {
+      flushLive();
       const waiting = pending.current;
       if (!waiting) return;
       pending.current = null;
-      api.saveFlow(waiting.flowId, waiting.spec, { keepalive }).catch(() => {
+      api.saveFlow(waiting.flowId, waiting.spec, { keepalive, base: savedBase() }).catch(() => {
         /* the page is going away; nothing left to tell */
       });
     };
@@ -191,11 +199,15 @@ export function Editor({ flowId, tryIt, onHome }: { flowId: string; tryIt: boole
     useUi.getState().select([]);
     useUi.getState().setRightTab(tryIt ? "run" : "inspect");
     useUi.getState().loadFlowPrefs(flowId);
+    let leave: (() => void) | null = null;
     api
       .flow(flowId)
       .then(({ spec }) => {
         if (cancelled) return;
         useFlow.getState().load(flowId, spec);
+        // Join the flow's room: others' changes show as they make them (state/live.ts).
+        leave = startLive(flowId, spec);
+        void useComments.getState().load(flowId);
         // Once the try-run starts, drop ?try=1: a reload or Back then shows that run
         // (it survives reloads) instead of starting, and paying for, another one.
         if (tryIt) void tryRun(flowId, spec, () => window.history.replaceState(window.history.state, "", `#/flows/${flowId}`));
@@ -204,8 +216,15 @@ export function Editor({ flowId, tryIt, onHome }: { flowId: string; tryIt: boole
       .catch((err) => !cancelled && setError(err instanceof Error ? err.message : String(err)));
     return () => {
       cancelled = true;
+      leave?.();
     };
   }, [flowId, tryIt]);
+
+  // Someone changed the comments: fetch them again.
+  const commentsChanged = useLive((s) => s.comments);
+  useEffect(() => {
+    if (commentsChanged) void useComments.getState().load(flowId);
+  }, [commentsChanged, flowId]);
 
   const canEdit = useCan("editor");
   const viewOnly = useRoleNote("editor", "change flows");
@@ -241,6 +260,7 @@ export function Editor({ flowId, tryIt, onHome }: { flowId: string; tryIt: boole
             <strong className="text-text">View only.</strong> {viewOnly}
           </p>
         )}
+        <LiveNotice />
         <div className="flex min-h-0 flex-1">
           {canEdit && <StepLibrary />}
           <main className="relative min-w-0 flex-1" aria-label="Canvas">
@@ -252,6 +272,10 @@ export function Editor({ flowId, tryIt, onHome }: { flowId: string; tryIt: boole
                 <TabsTrigger value="inspect">Inspect</TabsTrigger>
                 <TabsTrigger value="run">Run</TabsTrigger>
                 <TabsTrigger value="tests">Tests</TabsTrigger>
+                <TabsTrigger value="comments">
+                  Comments
+                  <CommentCount />
+                </TabsTrigger>
                 {canEdit && <TabsTrigger value="copilot">Copilot</TabsTrigger>}
               </TabsList>
               <TabsContent value="inspect" className="min-h-0 flex-1 overflow-hidden">
@@ -264,6 +288,11 @@ export function Editor({ flowId, tryIt, onHome }: { flowId: string; tryIt: boole
               </TabsContent>
               <TabsContent value="tests" className="min-h-0 flex-1 overflow-hidden">
                 <TestsPanel />
+              </TabsContent>
+              <TabsContent value="comments" className="min-h-0 flex-1 overflow-hidden">
+                <div className="scroll-thin h-full overflow-y-auto">
+                  <CommentsPanel />
+                </div>
               </TabsContent>
               <TabsContent value="copilot" className="min-h-0 flex-1 overflow-hidden" forceMount hidden={rightTab !== "copilot"}>
                 <CopilotPanel />
@@ -278,6 +307,18 @@ export function Editor({ flowId, tryIt, onHome }: { flowId: string; tryIt: boole
         <ImportApiDialog />
       </div>
     </ReactFlowProvider>
+  );
+}
+
+/** How many comment threads are open, on the Comments tab. */
+function CommentCount() {
+  const open = useComments((s) => s.threads.filter((t) => !t.resolved_at).length);
+  if (!open) return null;
+  return (
+    <span className="ml-1 rounded-full bg-surface-2 px-1.5 text-[10px] leading-4 font-semibold text-muted" data-testid="comments-open">
+      {open}
+      <span className="sr-only"> open</span>
+    </span>
   );
 }
 

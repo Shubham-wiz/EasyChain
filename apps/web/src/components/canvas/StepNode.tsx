@@ -9,6 +9,7 @@ import { useCheck } from "../../state/check";
 import { useCopilot, useShown } from "../../state/copilot";
 import { useRun } from "../../state/run";
 import { useUi } from "../../state/ui";
+import { CommentBadge, PeopleOnStep } from "../collab/Presence";
 import { Tooltip } from "../ui";
 import { colorsFor, iconFor, stepSummary } from "./stepMeta";
 
@@ -260,6 +261,8 @@ export const StepNode = memo(function StepNode({ id, selected }: NodeProps) {
     >
       <Breakpoints id={id} />
       <CopilotMark id={id} />
+      <PeopleOnStep id={id} />
+      <CommentBadge id={id} />
       {step.type !== "input" && inFlow && <Handle type="target" position={Position.Left} title="Connect into this step" />}
       <div className="overflow-hidden rounded-[11px]">
         <div className="flex items-start gap-2.5 px-3 pt-2.5 pb-2">
@@ -356,6 +359,8 @@ export const DecisionNode = memo(function DecisionNode({ id, selected }: NodePro
     >
       <Breakpoints id={id} />
       <CopilotMark id={id} />
+      <PeopleOnStep id={id} />
+      <CommentBadge id={id} />
       <Handle type="target" position={Position.Left} title="Connect into this step" />
       {step.type === "for_each" && <Handle type="target" id="results" position={Position.Bottom} isConnectable={false} className="!opacity-0" />}
       <div className="flex items-center gap-3 px-3 pt-3 pb-2">

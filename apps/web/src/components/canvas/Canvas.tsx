@@ -44,8 +44,10 @@ import { entryKey, findStepInfo, inPalette, useCatalog } from "../../state/catal
 import { useCheck } from "../../state/check";
 import { useCopilot } from "../../state/copilot";
 import { useFlow } from "../../state/flow";
+import { movePointer } from "../../state/live";
 import { useRun } from "../../state/run";
 import { useUi } from "../../state/ui";
+import { RemotePointers } from "../collab/Presence";
 import { FlowEdge } from "./FlowEdge";
 import { NoteNode } from "./NoteNode";
 import { DecisionNode, StepNode } from "./StepNode";
@@ -357,7 +359,14 @@ export function Canvas() {
   const quickTypes = (catalog?.steps ?? []).filter((s) => s.type !== "input" && inPalette(s) && (mode === "pro" || s.beginner));
 
   return (
-    <div ref={wrapper} className="relative h-full w-full" data-testid="canvas">
+    <div
+      ref={wrapper}
+      className="relative h-full w-full"
+      data-testid="canvas"
+      // Where this person's pointer is, for the others in the flow (state/live.ts).
+      onPointerMove={(e) => movePointer(screenToFlowPosition({ x: e.clientX, y: e.clientY }))}
+      onPointerLeave={() => movePointer(null)}
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -398,6 +407,7 @@ export function Canvas() {
         <Background variant={BackgroundVariant.Dots} gap={18} size={1.4} color="var(--dot)" />
         <Controls showInteractive={false} position="bottom-left" />
         <MiniMap pannable zoomable position="bottom-right" className="!rounded-lg !border !border-border" nodeBorderRadius={8} />
+        <RemotePointers />
       </ReactFlow>
 
       {previewing && (

@@ -91,6 +91,7 @@ def test_every_template_and_golden_flow_round_trips_through_a_shared_document():
     for flow in flows:
         doc = model.new_doc()
         model.seed(doc, flow)
+        assert model.to_spec(doc) == flow, flow["name"]
         assert _same_flow(model.to_spec(doc), flow), flow["name"]
         # and through an update, as a browser gets it
         assert _same_flow(model.to_spec(_copy(doc)), flow), flow["name"]
@@ -119,6 +120,48 @@ def test_long_text_settings_are_texts_two_people_can_type_in():
     )
     for key in model.TEXT_KEYS:
         assert f'"{key}"' in web, f"model.ts doesn't keep {key} as a text"
+
+
+FIXTURE = ROOT.parents[1] / "apps" / "web" / "src" / "lib" / "collab" / "fixture.json"
+
+
+def _write_fixture() -> None:
+    spec = spec_json(load_template("approve-reply"))
+    doc = model.new_doc()
+    model.seed(doc, spec)
+    seeded, before = doc.get_update(), doc.get_state()
+    edited = copy.deepcopy(spec)
+    write = _step(edited, "write_prompt")
+    write["settings"]["user"] = "Café 😀 " + write["settings"]["user"]
+    tidy = {"id": "tidy", "type": "code", "name": "Tidy", "settings": {"code": "def run(data):\n    return {}\n"}}  # fmt: skip
+    edited["steps"].insert(1, tidy)
+    edited["canvas"]["steps"]["tidy"] = {"x": 130, "y": 300}
+    model.apply_spec(doc, spec, edited)
+    data = {
+        "note": "Written by the server's model (collab/model.py): "
+        "EASYCHAIN_WRITE_FIXTURE=1 uv run pytest tests/test_collab.py -k editors_copy",
+        "spec": spec,
+        "seeded": base64.b64encode(seeded).decode(),
+        "edited": edited,
+        "change": base64.b64encode(doc.get_update(before)).decode(),
+    }
+    text = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+    FIXTURE.write_text(text, encoding="utf-8", newline="\n")
+
+
+def test_the_editors_copy_of_the_model_reads_the_same_documents():
+    """apps/web/src/lib/collab/fixture.json holds documents this model wrote; the editor's
+    tests (model.test.ts) read them back. If the layout changes, write it again (its note)."""
+    if os.environ.get("EASYCHAIN_WRITE_FIXTURE"):
+        _write_fixture()
+    fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    doc = model.doc_from(base64.b64decode(fixture["seeded"]))
+    assert model.to_spec(doc) == fixture["spec"] == spec_json(load_template("approve-reply"))
+    doc.apply_update(base64.b64decode(fixture["change"]))
+    assert model.to_spec(doc) == fixture["edited"]
+    fresh = model.new_doc()
+    model.seed(fresh, fixture["spec"])
+    assert model.to_spec(fresh) == fixture["spec"]
 
 
 def test_concurrent_edits_merge_without_losing_or_duplicating_anything():
@@ -465,7 +508,9 @@ async def test_two_people_edit_one_flow_at_once_and_the_file_matches(server: Thr
         flow_id = await _new_flow(http)
         async with peers(Peer(server.url, flow_id), Peer(server.url, flow_id)) as (ann, bob):
             assert ann.spec == bob.spec and _step(ann.spec, "write_prompt")
-            assert any(p["s"] == ann.welcome["session"] for p in bob.welcome["people"])
+            listed = next(p for p in bob.welcome["people"] if p["s"] == ann.welcome["session"])
+            # someone who hasn't said where they are yet: nothing selected, no pointer
+            assert listed["selected"] == [] and listed["pointer"] is None
             # who is where
             await ann.send({"t": "presence", "selected": ["review"], "pointer": {"x": 10, "y": 20}})
             seen = await bob.wait("presence", where=lambda m: m["s"] == ann.welcome["session"])

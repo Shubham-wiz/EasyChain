@@ -5,7 +5,8 @@ import "monaco-editor/esm/vs/editor/editor.all.js";
 import "monaco-editor/esm/vs/basic-languages/python/python.contribution";
 import "monaco-editor/esm/vs/basic-languages/yaml/yaml.contribution";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { textChange } from "../lib/collab/model";
 import { flowDataCompletions } from "../lib/completions";
 import { useCheck } from "../state/check";
 import { useFlow } from "../state/flow";
@@ -64,16 +65,41 @@ export default function MonacoEditor({
   // A role that can't change flows sees code it can't edit.
   const locked = useFlow((s) => s.readOnly) || readOnly;
   useEffect(registerFlowDataCompletions, []);
+  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+  const changingHere = useRef(false);
   const onMount: OnMount = (editor) => {
+    editorRef.current = editor;
     editor.getDomNode()?.setAttribute("aria-label", label ?? "Code editor");
   };
+  // Someone else changed the code (or Undo did): change only what differs, so the cursor and
+  // the selection stay where they are (instead of the whole text being replaced).
+  useLayoutEffect(() => {
+    const editor = editorRef.current;
+    const model = editor?.getModel();
+    if (!editor || !model) return;
+    const current = model.getValue();
+    if (current === value) return;
+    const [start, end, inserted] = textChange(current, value);
+    const from = model.getPositionAt(start);
+    const to = model.getPositionAt(end);
+    changingHere.current = true;
+    try {
+      editor.executeEdits("easychain", [
+        { range: new monaco.Range(from.lineNumber, from.column, to.lineNumber, to.column), text: inserted },
+      ]);
+    } finally {
+      changingHere.current = false;
+    }
+  }, [value]);
   return (
     <Editor
       height={height}
       language={language}
       value={value}
       theme={theme === "dark" ? "vs-dark" : "vs"}
-      onChange={(v) => onChange?.(v ?? "")}
+      onChange={(v) => {
+        if (!changingHere.current) onChange?.(v ?? "");
+      }}
       onMount={onMount}
       options={{
         readOnly: locked,

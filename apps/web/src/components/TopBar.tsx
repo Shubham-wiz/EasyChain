@@ -1,11 +1,11 @@
 import * as Popover from "@radix-ui/react-popover";
 import { AlertTriangle, CheckCircle2, CircleAlert, Cloud, CloudOff, Code2, FileJson, Inbox, KeyRound, LayoutGrid, Loader2, Moon, Play, Redo2, Rocket, Sun, Undo2, Zap } from "lucide-react";
-import { useStore } from "zustand";
 import { autoLayout } from "../lib/spec";
 import { cn, modKey } from "../lib/utils";
 import { useCan } from "../state/auth";
 import { useCheck } from "../state/check";
 import { redo, undo, useFlow } from "../state/flow";
+import { useLive } from "../state/live";
 import { useRun } from "../state/run";
 import { useUi } from "../state/ui";
 import { useInboxCount } from "./Inbox";
@@ -15,11 +15,14 @@ import { SkillsLink } from "./Skills";
 import { IssueList } from "./inspector/Inspector";
 import { Button, Tooltip } from "./ui";
 import { UserMenu } from "./UserMenu";
+import { PeopleHere } from "./collab/Presence";
 
 function SaveIndicator() {
   const state = useFlow((s) => s.saveState);
   const error = useFlow((s) => s.saveError);
-  const label = { saved: "Saved", saving: "Saving…", unsaved: "Unsaved changes", error: `Not saved: ${error ?? ""}` }[state];
+  const live = useLive((s) => s.status);
+  const unsaved = live === "offline" ? "Offline: changes kept here" : "Unsaved changes";
+  const label = { saved: "Saved", saving: "Saving…", unsaved, error: `Not saved: ${error ?? ""}` }[state];
   const Icon = state === "error" ? CloudOff : state === "saving" ? Loader2 : Cloud;
   return (
     <span className={cn("flex items-center gap-1 text-xs", state === "error" ? "text-danger" : "text-faint")} aria-live="polite" data-testid="save-state">
@@ -77,8 +80,8 @@ export function InboxLink() {
 export function TopBar({ onHome }: { onHome: () => void }) {
   const name = useFlow((s) => s.spec?.name);
   const apply = useFlow((s) => s.apply);
-  const canUndo = useStore(useFlow.temporal, (s) => s.pastStates.length > 0);
-  const canRedo = useStore(useFlow.temporal, (s) => s.futureStates.length > 0);
+  const canUndo = useFlow((s) => s.canUndo);
+  const canRedo = useFlow((s) => s.canRedo);
   const { mode, setMode, theme, toggleTheme, openSettings, setExportOpen, setRightTab, select, setTriggersOpen, setImportOpen } = useUi();
   const running = useRun((s) => s.status === "running" || s.status === "queued");
   const canEdit = useCan("editor");
@@ -117,6 +120,7 @@ export function TopBar({ onHome }: { onHome: () => void }) {
         </>
       )}
       <div className="ml-auto flex items-center gap-1.5">
+        <PeopleHere />
         <ProblemsButton />
         <KnowledgeLink />
         <SkillsLink />

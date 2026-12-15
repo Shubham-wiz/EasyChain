@@ -1,5 +1,5 @@
 import type { Proposal, TestCase } from "./copilot";
-import type { CaseRunResult, CustomStepDetail, CustomStepImportPreview, CustomStepReview, CustomStepsList, FormDiff, RegistryPackage, StepPackage, AccessKey, Dashboard, InstructionsFields, OptimisationDetail, OptimisationSummary, TracingSettings, TracingState, EnvironmentId, EnvironmentInfo, GatewaySettings, GatewayState, Spending, SpendingBy, SpendingPeriod, Publication, PublishState, TestRunDetail, TestRunResult, TestRunSummary, TestSetInfo, WorkspaceInfo, ApiKeyInfo, AuditPage, AuthStatus, NetworkSettings, SsoProvider, SsoSettings, Me, NewApiKey, Person, Role, Catalog, CheckResult, ChunkPreview, CompileResult, DataField, FlowListItem, FlowSpec, FlowVersion, ImportedFlow, ImportPreview, InboxItem, Issue, KnowledgeBase, KnowledgeDocument, KnowledgeHit, McpServer, McpSettings, McpTool, NotificationSettings, OpenApiInspection, RunEvent, RunSummary, SandboxSettings, SandboxStatus, SavePoint, SecretInfo, Skill, SkillSummary, Step, TemplateInfo, ThreadInfo, Trigger, TriggerKind } from "./types";
+import type { CaseRunResult, CommentThread, CustomStepDetail, CustomStepImportPreview, CustomStepReview, CustomStepsList, FormDiff, RegistryPackage, StepPackage, AccessKey, Dashboard, InstructionsFields, OptimisationDetail, OptimisationSummary, TracingSettings, TracingState, EnvironmentId, EnvironmentInfo, GatewaySettings, GatewayState, Spending, SpendingBy, SpendingPeriod, Publication, PublishState, TestRunDetail, TestRunResult, TestRunSummary, TestSetInfo, WorkspaceInfo, ApiKeyInfo, AuditPage, AuthStatus, NetworkSettings, SsoProvider, SsoSettings, Me, NewApiKey, Person, Role, Catalog, CheckResult, ChunkPreview, CompileResult, DataField, FlowListItem, FlowSpec, FlowVersion, ImportedFlow, ImportPreview, InboxItem, Issue, KnowledgeBase, KnowledgeDocument, KnowledgeHit, McpServer, McpSettings, McpTool, NotificationSettings, OpenApiInspection, RunEvent, RunSummary, SandboxSettings, SandboxStatus, SavePoint, SecretInfo, Skill, SkillSummary, Step, TemplateInfo, ThreadInfo, Trigger, TriggerKind } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -162,8 +162,10 @@ export const api = {
   flow: (id: string) => request<{ id: string; spec: FlowSpec }>(`/api/flows/${id}`),
   createFlow: (body: { template?: string; name?: string; spec?: FlowSpec; yaml?: string }) =>
     request<{ id: string; spec: FlowSpec }>("/api/flows", { method: "POST", ...json(body) }),
-  saveFlow: (id: string, spec: FlowSpec, opts: { keepalive?: boolean } = {}) =>
-    request<{ saved: boolean }>(`/api/flows/${id}`, { method: "PUT", ...json(spec), keepalive: opts.keepalive }),
+  /** Save the flow. With `base` (the flow as last loaded or saved here), only what changed since
+   * is saved, merged with what others changed meanwhile (docs/collaboration.md). */
+  saveFlow: (id: string, spec: FlowSpec, opts: { keepalive?: boolean; base?: FlowSpec | null } = {}) =>
+    request<{ saved: boolean }>(`/api/flows/${id}`, { method: "PUT", ...json(opts.base ? { spec, base: opts.base } : spec), keepalive: opts.keepalive }),
   deleteFlow: (id: string) => request<{ deleted: boolean }>(`/api/flows/${id}`, { method: "DELETE" }),
   flowYaml: (id: string) => request<string>(`/api/flows/${id}/yaml`),
   check: (spec: FlowSpec, flowId?: string | null) =>
@@ -262,10 +264,22 @@ export const api = {
     request<{ id: string; status: string; version_id: string }>(`/api/flows/${encodeURIComponent(flowId)}/optimisations`, { method: "POST", ...json(body) }),
   optimisation: (id: string) => request<OptimisationDetail>(`/api/optimisations/${encodeURIComponent(id)}`),
   cancelOptimisation: (id: string) => request<{ status: string }>(`/api/optimisations/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
-  applySuggestion: (id: string, candidate: number) =>
+  /** `session`: this tab's id in the flow's room, so the change is this person's to undo. */
+  applySuggestion: (id: string, candidate: number, session?: string | null) =>
     request<{ applied: number; step: string; fields?: InstructionsFields; version_id?: string; already?: boolean }>(`/api/optimisations/${encodeURIComponent(id)}/apply`, {
       method: "POST",
       ...json({ candidate }),
+      headers: session ? { "X-EasyChain-Session": session } : undefined,
+    }),
+  /** Comments on a flow's steps (docs/collaboration.md). */
+  comments: (flowId: string) =>
+    request<{ threads: CommentThread[] }>(`/api/flows/${encodeURIComponent(flowId)}/comments`).then((r) => r.threads),
+  addComment: (flowId: string, body: { step: string; body: string; thread?: string }) =>
+    request<{ id: string; threads: CommentThread[] }>(`/api/flows/${encodeURIComponent(flowId)}/comments`, { method: "POST", ...json(body) }),
+  resolveComment: (flowId: string, commentId: string, resolved: boolean) =>
+    request<{ threads: CommentThread[] }>(`/api/flows/${encodeURIComponent(flowId)}/comments/${encodeURIComponent(commentId)}/resolve`, {
+      method: "POST",
+      ...json({ resolved }),
     }),
   /** Environments and publishing (5.4). */
   environments: () => request<{ environments: EnvironmentInfo[] }>("/api/environments").then((r) => r.environments),

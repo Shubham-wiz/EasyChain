@@ -1,0 +1,459 @@
+{
+ "note": "Written by the server's model (collab/model.py): EASYCHAIN_WRITE_FIXTURE=1 uv run pytest tests/test_collab.py -k editors_copy",
+ "spec": {
+  "version": 1,
+  "name": "Approval workflow",
+  "description": "Drafts a reply to a customer email, waits for a person to edit and approve it (for as long as it takes), then sends it.",
+  "settings": {
+   "max_steps": 25,
+   "max_parallel": null,
+   "double_texting": "queue",
+   "max_concurrent_runs": null
+  },
+  "data": [],
+  "steps": [
+   {
+    "id": "input",
+    "name": "Input",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "input",
+    "settings": {
+     "mode": "form",
+     "fields": [
+      {
+       "name": "email",
+       "type": "text",
+       "description": "The customer's email",
+       "example": "Hi, my order 1234 hasn't arrived yet. Can you check where it is?",
+       "default": null,
+       "required": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "write_prompt",
+    "name": "Write the prompt",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "instructions",
+    "settings": {
+     "system": "You write short, warm and accurate replies for a customer support team.",
+     "user": "Write a reply to this customer email. Keep it under 80 words.\n\n{email}",
+     "examples": [],
+     "history": null,
+     "save_as": "prompt"
+    }
+   },
+   {
+    "id": "draft_reply",
+    "name": "Draft the reply",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "ai_model",
+    "settings": {
+     "model": "openai:gpt-4o-mini",
+     "prompt": null,
+     "save_as": "draft",
+     "temperature": null,
+     "max_tokens": null,
+     "reasoning_effort": null,
+     "stop": [],
+     "timeout": null,
+     "max_retries": null,
+     "base_url": null,
+     "api_key": null,
+     "output": null
+    }
+   },
+   {
+    "id": "review",
+    "name": "Check the reply",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "ask_human",
+    "settings": {
+     "kind": "edit",
+     "question": "Send this reply to the customer?",
+     "show": [
+      "email"
+     ],
+     "field": "draft",
+     "options": [],
+     "save_as": "decision",
+     "notify": true
+    }
+   },
+   {
+    "id": "send",
+    "name": "Send it",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "code",
+    "settings": {
+     "code": "def run(data):\n    \"\"\"Send the reply (here it is only recorded; connect a Web request to really send it).\"\"\"\n    return {\"sent\": True, \"sent_reply\": data[\"draft\"]}\n",
+     "code_js": "function run(data) {\n  // Send the reply (here it is only recorded; connect a Web request to really send it).\n  return { sent: true, sent_reply: data.draft };\n}\n",
+     "writes": [],
+     "requirements": [],
+     "side_effect": true,
+     "network": false
+    }
+   },
+   {
+    "id": "output",
+    "name": "Output",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "output",
+    "settings": {
+     "fields": [
+      "sent",
+      "sent_reply",
+      "decision",
+      "decision_comment"
+     ]
+    }
+   }
+  ],
+  "connections": [
+   {
+    "from": "input",
+    "to": "write_prompt",
+    "exit": null
+   },
+   {
+    "from": "write_prompt",
+    "to": "draft_reply",
+    "exit": null
+   },
+   {
+    "from": "draft_reply",
+    "to": "review",
+    "exit": null
+   },
+   {
+    "from": "review",
+    "to": "send",
+    "exit": "Approved"
+   },
+   {
+    "from": "review",
+    "to": "output",
+    "exit": "Rejected"
+   },
+   {
+    "from": "send",
+    "to": "output",
+    "exit": null
+   }
+  ],
+  "canvas": {
+   "steps": {
+    "input": {
+     "x": 0.0,
+     "y": 120.0
+    },
+    "write_prompt": {
+     "x": 260.0,
+     "y": 120.0
+    },
+    "draft_reply": {
+     "x": 520.0,
+     "y": 120.0
+    },
+    "review": {
+     "x": 780.0,
+     "y": 100.0
+    },
+    "send": {
+     "x": 1080.0,
+     "y": 60.0
+    },
+    "output": {
+     "x": 1340.0,
+     "y": 120.0
+    }
+   },
+   "notes": [],
+   "viewport": null
+  }
+ },
+ "seeded": "AWiC0ZXhBQAoAQRmbG93B3ZlcnNpb24BdwExKAEEZmxvdwRuYW1lAXcTIkFwcHJvdmFsIHdvcmtmbG93IicBBGZsb3cLZGVzY3JpcHRpb24CBACC0ZXhBQJ3RHJhZnRzIGEgcmVwbHkgdG8gYSBjdXN0b21lciBlbWFpbCwgd2FpdHMgZm9yIGEgcGVyc29uIHRvIGVkaXQgYW5kIGFwcHJvdmUgaXQgKGZvciBhcyBsb25nIGFzIGl0IHRha2VzKSwgdGhlbiBzZW5kcyBpdC4oAQRmbG93CHNldHRpbmdzAXdYeyJtYXhfc3RlcHMiOjI1LCJtYXhfcGFyYWxsZWwiOm51bGwsImRvdWJsZV90ZXh0aW5nIjoicXVldWUiLCJtYXhfY29uY3VycmVudF9ydW5zIjpudWxsfSgBC2Nvbm5lY3Rpb25zE2lucHV0LT53cml0ZV9wcm9tcHQBdz57Im8iOjAuMCwidiI6eyJmcm9tIjoiaW5wdXQiLCJ0byI6IndyaXRlX3Byb21wdCIsImV4aXQiOm51bGx9fSgBC2Nvbm5lY3Rpb25zGXdyaXRlX3Byb21wdC0+ZHJhZnRfcmVwbHkBd0R7Im8iOjEuMCwidiI6eyJmcm9tIjoid3JpdGVfcHJvbXB0IiwidG8iOiJkcmFmdF9yZXBseSIsImV4aXQiOm51bGx9fSgBC2Nvbm5lY3Rpb25zE2RyYWZ0X3JlcGx5LT5yZXZpZXcBdz57Im8iOjIuMCwidiI6eyJmcm9tIjoiZHJhZnRfcmVwbHkiLCJ0byI6InJldmlldyIsImV4aXQiOm51bGx9fSgBC2Nvbm5lY3Rpb25zFXJldmlldy0+c2VuZDpBcHByb3ZlZAF3PXsibyI6My4wLCJ2Ijp7ImZyb20iOiJyZXZpZXciLCJ0byI6InNlbmQiLCJleGl0IjoiQXBwcm92ZWQifX0oAQtjb25uZWN0aW9ucxdyZXZpZXctPm91dHB1dDpSZWplY3RlZAF3P3sibyI6NC4wLCJ2Ijp7ImZyb20iOiJyZXZpZXciLCJ0byI6Im91dHB1dCIsImV4aXQiOiJSZWplY3RlZCJ9fSgBC2Nvbm5lY3Rpb25zDHNlbmQtPm91dHB1dAF3N3sibyI6NS4wLCJ2Ijp7ImZyb20iOiJzZW5kIiwidG8iOiJvdXRwdXQiLCJleGl0IjpudWxsfX0oAQlwb3NpdGlvbnMFaW5wdXQBdyF7Im8iOjAuMCwidiI6eyJ4IjowLjAsInkiOjEyMC4wfX0oAQlwb3NpdGlvbnMMd3JpdGVfcHJvbXB0AXcjeyJvIjoxLjAsInYiOnsieCI6MjYwLjAsInkiOjEyMC4wfX0oAQlwb3NpdGlvbnMLZHJhZnRfcmVwbHkBdyN7Im8iOjIuMCwidiI6eyJ4Ijo1MjAuMCwieSI6MTIwLjB9fSgBCXBvc2l0aW9ucwZyZXZpZXcBdyN7Im8iOjMuMCwidiI6eyJ4Ijo3ODAuMCwieSI6MTAwLjB9fSgBCXBvc2l0aW9ucwRzZW5kAXcjeyJvIjo0LjAsInYiOnsieCI6MTA4MC4wLCJ5Ijo2MC4wfX0oAQlwb3NpdGlvbnMGb3V0cHV0AXckeyJvIjo1LjAsInYiOnsieCI6MTM0MC4wLCJ5IjoxMjAuMH19JwEFc3RlcHMFaW5wdXQBKACC0ZXhBYcBAmlkAXcHImlucHV0IigAgtGV4QWHAQRuYW1lAXcHIklucHV0IicAgtGV4QWHAQtkZXNjcmlwdGlvbgIoAILRleEFhwEDcnVuAXdheyJyZXRyaWVzIjowLCJyZXRyeV93YWl0IjoxLjAsInRpbWVvdXQiOm51bGwsImNhY2hlIjpmYWxzZSwiY2FjaGVfdHRsIjpudWxsLCJ3YWl0X2Zvcl9hbGwiOmZhbHNlfSgAgtGV4QWHAQR0eXBlAXcHImlucHV0IicAgtGV4QWHAQhzZXR0aW5ncwEoAILRleEFjQEEbW9kZQF3BiJmb3JtIigAgtGV4QWNAQZmaWVsZHMBd7EBW3sibmFtZSI6ImVtYWlsIiwidHlwZSI6InRleHQiLCJkZXNjcmlwdGlvbiI6IlRoZSBjdXN0b21lcidzIGVtYWlsIiwiZXhhbXBsZSI6IkhpLCBteSBvcmRlciAxMjM0IGhhc24ndCBhcnJpdmVkIHlldC4gQ2FuIHlvdSBjaGVjayB3aGVyZSBpdCBpcz8iLCJkZWZhdWx0IjpudWxsLCJyZXF1aXJlZCI6dHJ1ZX1dKACC0ZXhBYcBBiNvcmRlcgF3AzAuMCcBBXN0ZXBzDHdyaXRlX3Byb21wdAEoAILRleEFkQECaWQBdw4id3JpdGVfcHJvbXB0IigAgtGV4QWRAQRuYW1lAXcSIldyaXRlIHRoZSBwcm9tcHQiJwCC0ZXhBZEBC2Rlc2NyaXB0aW9uAigAgtGV4QWRAQNydW4Bd2F7InJldHJpZXMiOjAsInJldHJ5X3dhaXQiOjEuMCwidGltZW91dCI6bnVsbCwiY2FjaGUiOmZhbHNlLCJjYWNoZV90dGwiOm51bGwsIndhaXRfZm9yX2FsbCI6ZmFsc2V9KACC0ZXhBZEBBHR5cGUBdw4iaW5zdHJ1Y3Rpb25zIicAgtGV4QWRAQhzZXR0aW5ncwEnAILRleEFlwEGc3lzdGVtAgQAgtGV4QWYAUdZb3Ugd3JpdGUgc2hvcnQsIHdhcm0gYW5kIGFjY3VyYXRlIHJlcGxpZXMgZm9yIGEgY3VzdG9tZXIgc3VwcG9ydCB0ZWFtLicAgtGV4QWXAQR1c2VyAgQAgtGV4QXgAUZXcml0ZSBhIHJlcGx5IHRvIHRoaXMgY3VzdG9tZXIgZW1haWwuIEtlZXAgaXQgdW5kZXIgODAgd29yZHMuCgp7ZW1haWx9KACC0ZXhBZcBCGV4YW1wbGVzAXcCW10oAILRleEFlwEHaGlzdG9yeQF3BG51bGwoAILRleEFlwEHc2F2ZV9hcwF3CCJwcm9tcHQiKACC0ZXhBZEBBiNvcmRlcgF3AzEuMCcBBXN0ZXBzC2RyYWZ0X3JlcGx5ASgAgtGV4QWrAgJpZAF3DSJkcmFmdF9yZXBseSIoAILRleEFqwIEbmFtZQF3ESJEcmFmdCB0aGUgcmVwbHkiJwCC0ZXhBasCC2Rlc2NyaXB0aW9uAigAgtGV4QWrAgNydW4Bd2F7InJldHJpZXMiOjAsInJldHJ5X3dhaXQiOjEuMCwidGltZW91dCI6bnVsbCwiY2FjaGUiOmZhbHNlLCJjYWNoZV90dGwiOm51bGwsIndhaXRfZm9yX2FsbCI6ZmFsc2V9KACC0ZXhBasCBHR5cGUBdwoiYWlfbW9kZWwiJwCC0ZXhBasCCHNldHRpbmdzASgAgtGV4QWxAgVtb2RlbAF3FCJvcGVuYWk6Z3B0LTRvLW1pbmkiKACC0ZXhBbECBnByb21wdAF3BG51bGwoAILRleEFsQIHc2F2ZV9hcwF3ByJkcmFmdCIoAILRleEFsQILdGVtcGVyYXR1cmUBdwRudWxsKACC0ZXhBbECCm1heF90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",
+ "edited": {
+  "version": 1,
+  "name": "Approval workflow",
+  "description": "Drafts a reply to a customer email, waits for a person to edit and approve it (for as long as it takes), then sends it.",
+  "settings": {
+   "max_steps": 25,
+   "max_parallel": null,
+   "double_texting": "queue",
+   "max_concurrent_runs": null
+  },
+  "data": [],
+  "steps": [
+   {
+    "id": "input",
+    "name": "Input",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "input",
+    "settings": {
+     "mode": "form",
+     "fields": [
+      {
+       "name": "email",
+       "type": "text",
+       "description": "The customer's email",
+       "example": "Hi, my order 1234 hasn't arrived yet. Can you check where it is?",
+       "default": null,
+       "required": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "tidy",
+    "type": "code",
+    "name": "Tidy",
+    "settings": {
+     "code": "def run(data):\n    return {}\n"
+    }
+   },
+   {
+    "id": "write_prompt",
+    "name": "Write the prompt",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "instructions",
+    "settings": {
+     "system": "You write short, warm and accurate replies for a customer support team.",
+     "user": "Café 😀 Write a reply to this customer email. Keep it under 80 words.\n\n{email}",
+     "examples": [],
+     "history": null,
+     "save_as": "prompt"
+    }
+   },
+   {
+    "id": "draft_reply",
+    "name": "Draft the reply",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "ai_model",
+    "settings": {
+     "model": "openai:gpt-4o-mini",
+     "prompt": null,
+     "save_as": "draft",
+     "temperature": null,
+     "max_tokens": null,
+     "reasoning_effort": null,
+     "stop": [],
+     "timeout": null,
+     "max_retries": null,
+     "base_url": null,
+     "api_key": null,
+     "output": null
+    }
+   },
+   {
+    "id": "review",
+    "name": "Check the reply",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "ask_human",
+    "settings": {
+     "kind": "edit",
+     "question": "Send this reply to the customer?",
+     "show": [
+      "email"
+     ],
+     "field": "draft",
+     "options": [],
+     "save_as": "decision",
+     "notify": true
+    }
+   },
+   {
+    "id": "send",
+    "name": "Send it",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "code",
+    "settings": {
+     "code": "def run(data):\n    \"\"\"Send the reply (here it is only recorded; connect a Web request to really send it).\"\"\"\n    return {\"sent\": True, \"sent_reply\": data[\"draft\"]}\n",
+     "code_js": "function run(data) {\n  // Send the reply (here it is only recorded; connect a Web request to really send it).\n  return { sent: true, sent_reply: data.draft };\n}\n",
+     "writes": [],
+     "requirements": [],
+     "side_effect": true,
+     "network": false
+    }
+   },
+   {
+    "id": "output",
+    "name": "Output",
+    "description": "",
+    "run": {
+     "retries": 0,
+     "retry_wait": 1.0,
+     "timeout": null,
+     "cache": false,
+     "cache_ttl": null,
+     "wait_for_all": false
+    },
+    "type": "output",
+    "settings": {
+     "fields": [
+      "sent",
+      "sent_reply",
+      "decision",
+      "decision_comment"
+     ]
+    }
+   }
+  ],
+  "connections": [
+   {
+    "from": "input",
+    "to": "write_prompt",
+    "exit": null
+   },
+   {
+    "from": "write_prompt",
+    "to": "draft_reply",
+    "exit": null
+   },
+   {
+    "from": "draft_reply",
+    "to": "review",
+    "exit": null
+   },
+   {
+    "from": "review",
+    "to": "send",
+    "exit": "Approved"
+   },
+   {
+    "from": "review",
+    "to": "output",
+    "exit": "Rejected"
+   },
+   {
+    "from": "send",
+    "to": "output",
+    "exit": null
+   }
+  ],
+  "canvas": {
+   "steps": {
+    "input": {
+     "x": 0.0,
+     "y": 120.0
+    },
+    "write_prompt": {
+     "x": 260.0,
+     "y": 120.0
+    },
+    "draft_reply": {
+     "x": 520.0,
+     "y": 120.0
+    },
+    "review": {
+     "x": 780.0,
+     "y": 100.0
+    },
+    "send": {
+     "x": 1080.0,
+     "y": 60.0
+    },
+    "output": {
+     "x": 1340.0,
+     "y": 120.0
+    },
+    "tidy": {
+     "x": 130,
+     "y": 300
+    }
+   },
+   "notes": [],
+   "viewport": null
+  }
+ },
+ "change": "AQqC0ZXhBcsFKAEJcG9zaXRpb25zBHRpZHkBdx97Im8iOjYuMCwidiI6eyJ4IjoxMzAsInkiOjMwMH19JwEFc3RlcHMEdGlkeQEoAILRleEFzAUCaWQBdwYidGlkeSIoAILRleEFzAUEdHlwZQF3BiJjb2RlIigAgtGV4QXMBQRuYW1lAXcGIlRpZHkiJwCC0ZXhBcwFCHNldHRpbmdzAScAgtGV4QXQBQRjb2RlAgQAgtGV4QXRBR1kZWYgcnVuKGRhdGEpOgogICAgcmV0dXJuIHt9CigAgtGV4QXMBQYjb3JkZXIBdwMwLjVEgtGV4QXhAQtDYWbDqSDwn5iAIAA="
+}
