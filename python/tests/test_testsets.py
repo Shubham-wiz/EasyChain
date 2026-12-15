@@ -58,3 +58,8 @@ def test_one_model_can_stand_in_for_every_flow_model(tmp_path, fake_openai, caps
         "  expect:\n    output.answer: {contains: '[fake gpt-swapped]'}\n",
     )
     assert main(["test", str(path), "--model", "openai:gpt-swapped"]) == 0, capsys.readouterr()
+    capsys.readouterr()
+    # The swap is Python-only for now: the LangGraph.js export says so instead of ignoring it.
+    for command in ("test", "eval"):
+        assert main([command, str(path), "--model", "openai:x", "--target", "js"]) == 2
+        assert "--model works with the Python export only" in capsys.readouterr().err
