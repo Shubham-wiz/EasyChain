@@ -131,3 +131,20 @@ report's questions (decisions 5.1–5.5, the recommended options), the README's 
 Read as accepting the Phase 5 report's recommended answers (decisions 6.1–6.5) and starting
 Phase 6 in the proposed order. Adding the API keys as repository secrets (decision 6.4) is the
 owner's to do.
+
+---
+
+**10. During Phase 6:**
+
+> We can test this with samller model local hosted one?
+
+> See geem e4b or e2b in docker
+
+These led to `easychain test/eval --model` and a run of every template's Test Set with Gemma 3n
+E4B in Docker's model runner (results in [review.md](review.md); the agent templates need a
+model that can call tools, F51).
+
+> push everything in git aswell so i can continue later on different pc
+
+Everything was pushed: finished work to `main`, and 6.4 first to the branch
+`wip/6.4-collaboration` until it was tested and merged.

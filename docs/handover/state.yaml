@@ -80,7 +80,8 @@ phases:
     plan: docs/ROADMAP.md#phase-5-platform
   - id: 6
     name: Ecosystem
-    state: in_progress
+    state: done
+    report: docs/phases/phase-6.md
     done_when: "LangGraph.js export passes the templates' Test Sets; a registry step installs into another workspace and runs; two people edit one flow at once; the Helm chart deploys to kind and passes the smoke test"
     order: [6.6, 6.1, 6.2, 6.3, 6.5, 6.4]
     steps:
@@ -90,30 +91,36 @@ phases:
       "6.3 Import": done   # importers/, server/import_api.py, easychain import, ImportFlowDialog, tests/test_import*.py, tests/fixtures/import, e2e/import.spec.ts, docs/import.md, decision 6.9
       "6.5 Prompt optimisation": done   # optimise.py, migration 0011 (optimisations), worker optimise job, server/optimise_api.py, easychain optimise, components/tests/Optimise.tsx, tests/test_optimise.py, e2e/optimise.spec.ts, docs/optimise.md, decision 6.11
       "6.2 Custom step registry": done   # custom_steps/ (package, library, testing, cli), steps/custom.py, compiler/ts/steps/custom.py, migration 0012, server/step_registry.py + steps_api.py, CustomSteps.tsx, tests/test_custom_steps*.py, golden custom_steps, e2e/custom-steps.spec.ts, docs/custom-steps.md, decision 6.12
-      "6.4 Real-time collaboration": in_progress   # branch wip/6.4-collaboration (pycrdt, yjs, migration 0013, server/rooms.py, collab_api.py, state/live.ts, docs/collaboration.md); not reviewed or fully tested yet
-    report: "docs/phases/phase-6.md (draft: fill the <!-- 6.4 --> places after 6.4 is merged)"
+      "6.4 Real-time collaboration": done   # collab/model.py, server/rooms.py, server/collab_api.py, migration 0013, state/flow.ts (Y.Doc, Y.UndoManager), state/live.ts, components/collab/, tests/test_collab.py, e2e/collab.spec.ts, docs/collaboration.md, decision 6.13
     done_when_status:
       "1 LangGraph.js export passes the templates' Test Sets": met   # all 13 templates, CI langgraphjs job (Linux and Windows)
       "2 a registry step installs into another workspace and runs": met   # test_custom_steps_api (SQLite and Postgres), e2e/custom-steps.spec.ts
-      "3 two people edit one flow at once": not_yet   # 6.4
+      "3 two people edit one flow at once": met   # e2e/collab.spec.ts (two editors and a Viewer), tests/test_collab.py (two processes on Postgres)
       "4 the Helm chart deploys to kind and passes the smoke test": met   # CI helm job
 
 decisions: docs/handover/decisions.md
 roadmap: docs/ROADMAP.md
 docs_index: docs/README.md
-waiting_for_review: false
-open_questions: []
+waiting_for_review: true   # the Phase 6 report's questions
+open_questions:   # docs/phases/phase-6.md, "Questions for you"
+  - "Custom step packages as data files that run like Code steps, not Python plugins (decision 6.12)?"
+  - "Should importing a file identical to another workspace's unshared custom step install it (F75)?"
+  - "May v0.6.0 be tagged, publishing the image and chart to ghcr.io?"
+  - "Real-model check: Ollama with a tool-calling model, or API keys as repository secrets?"
+  - "Is the order under 'After Phase 6' right?"
 owner_to_do:
-  - "Add OPENAI_API_KEY (and ANTHROPIC_API_KEY if used) as repository secrets, with a $5 spending limit on the key (decision 6.4)"
+  - "Real-model check (F51): install Ollama with a tool-calling model (ollama pull qwen2.5:7b), or add OPENAI_API_KEY (and ANTHROPIC_API_KEY if used) as repository secrets with a $5 spending limit (decision 6.4)"
+  - "After the first version tag, make the ghcr.io image and chart packages public (F47)"
 
 tests:
-  measured_at: 2026-10-24, end of Phase 5
-  python: {passed: 646, skipped: 0, on: "Linux with SQLite, Postgres and Docker (the sandbox tests); Windows and Linux in CI"}
-  web_unit: {passed: 114}
+  measured_at: 2026-12-15, end of Phase 6
+  python: {passed: 1037, skipped: 0, on: "Windows with SQLite, Postgres, Docker (the sandbox tests) and Node.js (the js tests); Windows and Linux in CI"}
+  web_unit: {passed: 149}
   client: {passed: 14}
-  e2e: {passed: 47, skipped_unless_SCREENSHOTS: 3, on: "Linux (CI)"}
+  e2e: {passed: 53, skipped_unless_SCREENSHOTS: 3, on: "Windows here; Linux (CI)"}
   template_test_sets: {support-bot: "12/12", sql-analyst: "10/10", supervisor-team: "10/10", handoff-chat: "10/10", plan-and-execute: "10/10", research-assistant: "10/10", inbox-triage: "10/10", others: all pass}
-  compiler_coverage: 0.94
+  compiler_coverage: 0.95
+  template_test_sets_js: all 13 pass (--target js)
   python_end_of_phase_5: {passed: 646, web_unit: 114, client: 14, e2e: 47, compiler_coverage: 0.94}
   python_end_of_phase_4: {passed: 513, compiler_coverage: 0.94}
   python_end_of_phase_3: {passed: 320}

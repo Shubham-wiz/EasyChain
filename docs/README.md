@@ -69,5 +69,6 @@ Start with the [project README](../README.md). This page lists every document.
 | [phases/phase-2.md](phases/phase-2.md) | Phase 2 report: the durable runtime |
 | [phases/phase-3.md](phases/phase-3.md) | Phase 3 report: agents and knowledge |
 | [phases/phase-4.md](phases/phase-4.md) | Phase 4 report: autopilot and teams (Deep Agents, Helpers, Skills, agent teams, the sandbox, the copilot) |
+| [phases/phase-6.md](phases/phase-6.md) | Phase 6 report: ecosystem (Helm chart and published images, LangGraph.js export, Import, prompt optimisation, custom step registry, real-time collaboration) |
 | [phases/phase-5.md](phases/phase-5.md) | Phase 5 report: platform (sign-in, roles, workspaces, audit; Test Sets, Test Runs, the CI gate; environments and Publish; the model gateway; the Dashboard and tracing) |
 | [handover/](handover/README.md) | The project's memory: [status](handover/status.md), [decisions](handover/decisions.md), [conversation](handover/conversation.md), [lessons](handover/lessons.md), [environment](handover/environment.md), [build prompt summary](handover/build-prompt.md), [state.yaml](handover/state.yaml) |

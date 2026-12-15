@@ -10,13 +10,14 @@ with no Easy Chain runtime required.
 
 ![The Easy Chain editor running a flow with a Decision](docs/images/editor-run.png)
 
-> **Status: Phase 5 (Platform) is done** and waiting for review
-> ([report](docs/phases/phase-5.md); [all phases in one report](docs/report.md)). Every step is
+> **Status: Phase 6 (Ecosystem), the last phase, is done** and waiting for review
+> ([report](docs/phases/phase-6.md); [all phases in one report](docs/report.md)). Every step is
 > marked in the [build tracker](#build-tracker), with known issues under [Fix later](#fix-later).
-> Easy Chain is now a multi-user server: sign-in, roles, single sign-on, workspaces and an audit
-> log; Test Sets, Test Runs and a CI gate; environments and Publish (an API, a chat page and a
-> widget); a model gateway with budgets and caching; and a Dashboard with OpenTelemetry and
-> LangSmith tracing.
+> Easy Chain is a multi-user server (sign-in, roles, workspaces, audit; Test Sets and a CI gate;
+> Publish; a model gateway; dashboards and tracing), and now also exports **LangGraph.js**,
+> imports **LangGraph, Langflow and Flowise** flows, suggests **better instructions** from Test
+> Sets, shares **custom steps** between workspaces, lets **several people edit one flow at
+> once**, and installs on **Kubernetes** with a Helm chart.
 
 ## Quick start
 
@@ -360,15 +361,16 @@ updated in the same commit as the work (decision 5.6). Each phase's report has t
 
 - [x] ✅ The four "Done when" checks (decision 5.1), the Phase 5 report ([phase-5.md](docs/phases/phase-5.md)), the handover update; waiting for the owner's review
 
-### Phase 6: Ecosystem 🚧 ([plan](docs/ROADMAP.md#phase-6-ecosystem), decisions 6.1–6.12)
+### Phase 6: Ecosystem ✅ ([plan](docs/ROADMAP.md#phase-6-ecosystem), decisions 6.1–6.13, [report](docs/phases/phase-6.md))
 
 - [x] ⚠️ Model-call records kept a year (a setting), older ones rolled up into daily totals the dashboard reads (decision 6.5; closes F40 and F44; F48–F50) ([docs](docs/dashboard.md))
 - [x] ⚠️ 6.1 LangGraph.js export (`--target js`: one TypeScript module with pinned npm packages; Code steps carry a JavaScript version; all 13 templates pass their Test Sets in Node.js, on Linux and Windows in CI) (F58–F64) ([docs](docs/export-js.md))
 - [x] ⚠️ 6.2 Custom step registry (package a step's form, code and tests; publish, share with other workspaces, review and install; flows pin a version; `.easystep` files move between servers; `easychain steps`) (F71–F76) ([docs](docs/custom-steps.md))
 - [x] ⚠️ 6.3 Import (LangGraph Python, with Easy Chain's own exports coming back exactly; Langflow and Flowise JSON; nothing in a file runs) from Home, the API or `easychain import` (F52–F57) ([docs](docs/import.md))
-- [ ] 🚧 6.4 Real-time collaboration (on the branch `wip/6.4-collaboration`, not yet tested or merged; see [status](docs/handover/status.md#pick-up-here))
+- [x] ⚠️ 6.4 Real-time collaboration (Yjs over a WebSocket: several people edit one flow at once, see each other and their selections, comment on steps, and each undoes only their own changes; works across API servers on Postgres) (F77–F85) ([docs](docs/collaboration.md))
 - [x] ⚠️ 6.5 Prompt optimisation from Test Sets (Improve these instructions: rewrites scored on held-out cases, shown as diffs with their Test Run, applied only by the person's click; `easychain optimise`) (F65–F70) ([docs](docs/optimise.md))
 - [x] ⚠️ 6.6 Helm chart (`deploy/helm/easychain`: API, scalable workers, Postgres or your own, ingress, kept secrets) tested on kind in CI, and published images and chart on ghcr.io for each version tag (F45, F46, F47) ([docs](docs/kubernetes.md))
+- [x] ✅ The four "Done when" checks (decision 6.1), the Phase 6 report ([phase-6.md](docs/phases/phase-6.md)), the handover update; waiting for the owner's review
 
 ### Fix later
 
@@ -442,7 +444,7 @@ yet.
 | F63 | The LangGraph.js export pins its direct npm packages but ships no `package-lock.json` (like the Python export's `requirements.txt`), and CI installs npm packages twice on a cold cache | 6.1 | backlog |
 | F64 | LangChain.js 1.6.12's `modelCallLimitMiddleware` skips its check after a turn whose tool calls were all refused; the export uses its own small middleware. Report upstream, and go back to it once fixed | 6.1 | backlog |
 | F65 | An optimisation always runs the flow as drawn, never in an environment (no model swaps) | 6.5 | backlog |
-| F66 | Applying a suggestion writes the flow file on the server (comments in a hand-written YAML file are lost, as with any save from the app); real-time collaboration may need to route it through its edit channel | 6.5 | 6.4 |
+| F66 | ~~Applying a suggestion writes the flow file on the server (comments in a hand-written YAML file are lost, as with any save from the app); real-time collaboration may need to route it through its edit channel~~ | 6.5 | ✅ Fixed in 6.4 (Apply goes through the open room; comments in a hand-written file are still lost on any save from the app) |
 | F67 | Offline, the stand-in ignores role and examples, so its example suggestions usually score "Same"; only message changes move the score | 6.5 | backlog |
 | F68 | The web panel always asks the copilot's model for suggestions; only the API (`model`) and CLI (`--suggest-with`) can pick another | 6.5 | backlog |
 | F69 | Optimisation works on one step at a time, and suggestions are checked only for placeholders and validation errors, not for meaning | 6.5 | backlog |
@@ -453,6 +455,15 @@ yet.
 | F74 | Updating a custom step to a new version is one step at a time; there's no bulk update across flows | 6.2 | backlog |
 | F75 | Importing a file identical to another workspace's unshared version installs it (the importer already has the files): decide whether that should need sharing | 6.2 | the owner (Phase 6 report) |
 | F76 | Installed copies of a package aren't checked against the registry; a hand-edited install shows as "can't be read" only when it fails to parse | 6.2 | backlog |
+| F77 | Collaboration: edits made before the room first answers are kept but can't be undone (each tab's undo history starts when it joins) | 6.4 | backlog |
+| F78 | Collaboration: once the editor has fallen back to ordinary saves, it doesn't switch back to live editing without a reload | 6.4 | backlog |
+| F79 | Collaboration: short values (a model, a number, a switch) are last-writer-wins per value | 6.4 | by design; revisit if people ask |
+| F80 | Collaboration: edits made while offline are kept only in the tab's memory; closing the tab while offline loses them | 6.4 | backlog |
+| F81 | Collaboration: with several API processes on SQLite, people on different processes don't see each other's presence (changes still sync); presence crosses processes only through Postgres | 6.4 | backlog (use Postgres for more than one API process) |
+| F82 | Collaboration: a flow's change log is compacted after 200 saved rows but kept until the flow is deleted | 6.4 | backlog |
+| F83 | Comments are on steps only; comments on a deleted step stay listed, marked "(removed)" | 6.4 | backlog |
+| F84 | Accessibility: the Flow inspector's Flow Data "Set by" links sometimes fail axe's target-size rule (the collaboration journey scans the top bar, canvas and comments only) | before 6.4 | backlog |
+| F85 | Compose has no reverse proxy of its own; the WebSocket settings for nginx or Caddy are only documented | 6.4 | backlog |
 
 ## Licence
 

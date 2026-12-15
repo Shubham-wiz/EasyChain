@@ -288,10 +288,18 @@ Detailed report: [phases/phase-5.md](phases/phase-5.md).
 **At the end:** 646 Python tests, 114 web unit tests, 14 client tests and 47 browser journeys;
 compiler coverage 94%; all 13 template Test Sets pass; the CI gate passes on eight templates.
 
-## Phase 6 plan: Ecosystem
+## Phase 6: Ecosystem
 
-The plan, with the proposed order, is in the
-[Phase 5 report](phases/phase-5.md#phase-6-plan-ecosystem).
+**Done.** Detailed report: [phases/phase-6.md](phases/phase-6.md). All four "Done when" checks
+are met: every template passes its Test Set as LangGraph.js too; a custom step made in one
+workspace installs into another and runs; two people edit one flow at once; the Helm chart
+installs on kind in CI and passes the smoke test.
+
+**At the end:** 1037 Python tests, 149 web unit tests, 14 client tests and 53 browser
+journeys; compiler coverage 95%.
+
+The plan, as proposed in the
+[Phase 5 report](phases/phase-5.md#phase-6-plan-ecosystem):
 
 **Proposed "Done when":**
 
@@ -394,7 +402,7 @@ Reply "go on" to accept all five recommendations, or change any of them.
 | What | Where |
 |---|---|
 | Live status and how to pick the project up | [handover/status.md](handover/status.md), [AGENTS.md](../AGENTS.md) |
-| Each phase's full report | [phase-0-1](phases/phase-0-1.md), [phase-2](phases/phase-2.md), [phase-3](phases/phase-3.md), [phase-4](phases/phase-4.md), [phase-5](phases/phase-5.md) |
+| Each phase's full report | [phase-0-1](phases/phase-0-1.md), [phase-2](phases/phase-2.md), [phase-3](phases/phase-3.md), [phase-4](phases/phase-4.md), [phase-5](phases/phase-5.md), [phase-6](phases/phase-6.md) |
 | The plan for what's left | [ROADMAP.md](ROADMAP.md) |
 | How it is designed | [ARCHITECTURE.md](../ARCHITECTURE.md) |
 | Every document | [docs/README.md](README.md) |

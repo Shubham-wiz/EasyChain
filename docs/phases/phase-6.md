@@ -1,9 +1,7 @@
 # Phase 6: report
 
-**Status: draft.** Everything but 6.4 real-time collaboration is on `main`; 6.4 is on the
-branch `wip/6.4-collaboration` and not yet tested. The places marked `<!-- 6.4 … -->` are
-filled in once it is merged. When it is final this line will read: Phase 6 (Ecosystem) meets
-its "Done when"; this is the last phase of the build prompt, and work stops here for review.
+**Status: Phase 6 (Ecosystem) meets its "Done when".** This is the last phase of the build
+prompt. Work stops here for review.
 
 The Phase 5 report's questions were answered "continue everything" to the recommendations
 ([decisions 6.1–6.5](../handover/decisions.md#phase-6-answers-to-the-phase-5-reports-questions)):
@@ -24,20 +22,18 @@ optimisation were built alongside the JavaScript export and the registry, and me
 |---|---|
 | The exported **LangGraph.js** project passes the same Test Set as the Python export, for every template | `easychain test TESTS --target js` compiles the flow to TypeScript, builds it with `tsc` and runs it in Node.js, with the same stand-in AI and fake model server as the Python runs. **All 13 templates pass their Test Sets (139 cases)** (`tests/test_js_export.py`, marked `js`). CI runs these on **Linux and Windows** (the *LangGraph.js export* jobs), and type-checks the TypeScript for every golden case under `strict`. |
 | A **custom step** published to the registry installs into another workspace and runs | `tests/test_custom_steps_api.py::test_a_step_made_in_one_workspace_installs_and_runs_in_another`, on SQLite and Postgres: workspace A makes a step, tests it, publishes 0.1.0 and shares it; workspace B reviews its code and what it reads and sets, installs it, adds it to a flow and runs it. `e2e/custom-steps.spec.ts` does the same journey in the browser; the saved flow pins version 0.1.0. |
-| **Two people edit the same flow at once** without losing changes | <!-- 6.4 evidence --> |
+| **Two people edit the same flow at once** without losing changes | <ul><li>`e2e/collab.spec.ts`: two signed-in Editors and a Viewer open one flow. Each sees the others' presence, selected step and pointer. They edit different steps **and the same Message box at once**, and both end with the same flow, which matches the saved file. Each one's **Undo** undoes only their own change. A comment is added, replied to and resolved. The Viewer sees every change live and can't edit or comment.</li><li>`tests/test_collab.py` (20 tests): concurrent edits converge and the file matches; offline edits merge on reconnect; a file changed on disk is merged in; prompt optimisation's Apply goes through the open room; read-only roles can't write; another workspace can't reach the flow; one audit entry per save names everyone who contributed; **two API processes on Postgres share a room**.</li></ul> |
 | The **Helm chart** deploys to a local Kubernetes (kind) cluster and passes the smoke test | The CI job *Helm chart on kind* lints the chart, builds the image, installs the chart on a kind cluster (API, two workers, Postgres with pgvector), checks health and that sign-in is waiting for its first Owner, runs the same smoke test as Docker Compose (a flow run by a worker), then upgrades to three workers and checks that the generated secrets stayed the same. |
 
 **Tests at the end of Phase 6:**
 
-<!-- 6.4 test counts -->
-
 | Suite | Passing |
 |---|---|
-| Python, Windows here (with Postgres, Docker for the sandbox, Node.js for the `js` tests) | 1017 before 6.4 |
+| Python, Windows here (with Postgres, Docker for the sandbox, Node.js for the `js` tests) | 1037 |
 | Python, Linux and Windows (CI) | all |
-| Web unit | 137 before 6.4 |
+| Web unit | 149 |
 | Client package | 14 |
-| Playwright journeys | 52 before 6.4 |
+| Playwright journeys | 53 |
 | Template Test Sets, Python and LangGraph.js | 13 of 13 each |
 | CI gate (`easychain eval`, eight templates against their baselines) | all |
 | Helm chart on kind (CI) | passes |
@@ -106,7 +102,20 @@ before and after a roll-up (closes F40 and F44).
 
 ### 6.4 Real-time collaboration
 
-<!-- 6.4 what was built -->
+- **Edit together**: open the same flow in two browsers and both edit at once. Edits to
+  different steps never clash, and two people can type in the same instructions or code box
+  ([collaboration.md](../collaboration.md)).
+- **Who's here**: initials in the top bar, and each person's selected step and pointer on the
+  canvas.
+- **Comments on steps**: threads you can reply to and resolve, kept in the database, not in the
+  flow file. Runners and above comment; Viewers read.
+- **Undo is your own**: each person's Undo undoes only their changes.
+- The flow file stays the source of truth: the server writes it back after a short pause, with
+  versions and one audit entry naming everyone who contributed. A file changed on disk (a
+  `git pull`) is merged in.
+- It works across several API servers on Postgres, and falls back to ordinary saves (with a
+  notice) if a proxy blocks WebSockets. Prompt optimisation's Apply goes through it (closes
+  F66).
 
 ### Also
 
@@ -132,7 +141,10 @@ before and after a roll-up (closes F40 and F44).
 5. **Custom steps.** In **Custom steps**, make a step from the example, run its tests,
    **Publish** and **Share** it. Switch to another workspace, review it and **Install**. Add
    it to a flow from the Step library and run it.
-6. **Collaboration.** <!-- 6.4 demo -->
+6. **Collaboration.** Open the same flow in two browsers (or a normal and a private window,
+   signed in as two people). Select a step in one and watch it light up in the other; type in
+   the same Instructions box from both; press Undo in one and see only its change go. Add a
+   comment on a step, reply from the other window, and resolve it.
 7. **A local model.** With Docker Desktop's model runner:
    `docker model pull ai/gemma3n:4B-Q4_K_M`, then run a Test Set with
    `--model openai:ai/gemma3n:4B-Q4_K_M` ([testing.md](../testing.md)).
@@ -156,7 +168,9 @@ Each one is in the README's **Fix later** table, with where it will be handled.
 - **Prompt optimisation:** one step at a time; suggestions are checked for placeholders and
   validation errors, not for meaning (F69).
 - **Custom steps** can't be an Agent's tools yet (F72).
-<!-- 6.4 gaps -->
+- **Collaboration:** short values (a model, a number, a switch) are last-writer-wins (F79);
+  edits made while offline live only in the tab's memory (F80); several API processes on
+  SQLite don't share presence (F81).
 
 ## After Phase 6
 
