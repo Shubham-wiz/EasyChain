@@ -120,5 +120,8 @@ def add_import_routes(app: FastAPI) -> None:
         """Read a file and save it as a new flow in this workspace."""
         result = await _read(await _request(request))
         flow_id = space_of(request).flows.create(result.spec)
+        rooms = getattr(request.app.state, "rooms", None)
+        if rooms is not None:  # rows kept from a flow of that id deleted outside the app
+            await rooms.forget(flow_id)
         note(request, flow_id, name=result.spec.name, source=result.format)
         return {"id": flow_id, **_summary(result)}

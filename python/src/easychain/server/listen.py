@@ -7,6 +7,9 @@ for jobs). On Postgres, the writing side also sends a NOTIFY (``Database._wake``
 listener, one connection per process, turns it into the same EventBus wake-up. Polling stays
 as the fallback: if the listener's connection drops, nothing is lost, only slower until it
 reconnects. SQLite has no NOTIFY, so there it is polling only.
+
+A third channel carries notes about flows people edit together (rooms.py): a new change, who is
+where in the flow, comments, saves.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ import contextlib
 import logging
 from typing import TYPE_CHECKING
 
-from .db import EVENTS_CHANNEL, JOBS_CHANNEL
+from .db import COLLAB_CHANNEL, EVENTS_CHANNEL, JOBS_CHANNEL
 
 if TYPE_CHECKING:
     from .hub import EventBus
@@ -46,12 +49,15 @@ class Listener:
                     self.conninfo, autocommit=True
                 ) as conn:
                     await conn.execute(f"LISTEN {EVENTS_CHANNEL}")
+                    await conn.execute(f"LISTEN {COLLAB_CHANNEL}")
                     await conn.execute(f"LISTEN {JOBS_CHANNEL}")
                     self.listening.set()
                     delay = 1.0
                     async for note in conn.notifies():
                         if note.channel == EVENTS_CHANNEL:
                             self.bus.notify(note.payload)
+                        elif note.channel == COLLAB_CHANNEL:
+                            self.bus.collab_note(note.payload)
                         else:
                             self.bus.job_added()
             except asyncio.CancelledError:

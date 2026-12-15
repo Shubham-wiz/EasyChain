@@ -53,6 +53,8 @@ class EventBus:
     jobs: asyncio.Event = field(default_factory=asyncio.Event)
     # Runs a worker in this process is running: run id -> its stop signal.
     running: dict[str, asyncio.Event] = field(default_factory=dict)
+    # Who hears about flows edited together in other processes (server/rooms.py).
+    collab: list[Any] = field(default_factory=list)
 
     def notify(self, run_id: str) -> None:
         ev = self._runs.get(run_id)
@@ -70,6 +72,11 @@ class EventBus:
 
     def job_added(self) -> None:
         self.jobs.set()
+
+    def collab_note(self, payload: str) -> None:
+        """A note from another process about a flow edited together (server/rooms.py)."""
+        for handler in list(self.collab):
+            handler(payload)
 
     def stop(self, run_id: str) -> None:
         """Stop a run straight away if a worker in this process is running it."""

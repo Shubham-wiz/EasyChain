@@ -245,6 +245,10 @@ PERMISSIONS: dict[tuple[str, str], str] = {
     ("GET", "/api/runs/{run_id}"): "viewer",
     ("GET", "/api/runs/{run_id}/events"): "viewer",
     ("WS", "/api/runs/{run_id}/ws"): "viewer",
+    # editing a flow together (rooms.py): everyone sees the changes live; only Editors and
+    # above may change the flow (the room refuses the others' changes)
+    ("WS", "/api/flows/{flow_id}/live"): "viewer",
+    ("GET", "/api/flows/{flow_id}/comments"): "viewer",
     ("GET", "/api/runs/{run_id}/savepoints"): "viewer",
     ("GET", "/api/threads"): "viewer",
     ("GET", "/api/inbox"): "viewer",
@@ -271,6 +275,9 @@ PERMISSIONS: dict[tuple[str, str], str] = {
     ("POST", "/api/runs/{run_id}/continue"): "runner",
     ("POST", "/api/runs/{run_id}/fork"): "runner",
     ("POST", "/api/inbox/{item_id}/answer"): "runner",
+    # comments on steps: Runners and above may discuss a flow without changing it
+    ("POST", "/api/flows/{flow_id}/comments"): "runner",
+    ("POST", "/api/flows/{flow_id}/comments/{comment_id}/resolve"): "runner",
     # running a flow's Test Set (a flow given in full needs an Editor: see the route)
     ("POST", "/api/flows/{flow_id}/tests/run"): "runner",
     ("POST", "/api/flows/{flow_id}/test-runs"): "runner",
