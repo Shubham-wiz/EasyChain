@@ -28,7 +28,7 @@ import re
 from typing import Any
 
 from .base import ImportProblem, ImportResult, Note, ident, one_line
-from .dataflow import Flow, model_for, scale
+from .dataflow import Flow, as_dict, dicts, model_for, scale
 
 CHAT_MODELS = {
     "chatOpenAI": "openai",
@@ -114,12 +114,12 @@ def _text(value: Any) -> str:
 
 class Node:
     def __init__(self, raw: dict[str, Any]):
-        data = raw.get("data") or {}
-        self.id = str(raw.get("id") or data.get("id"))
+        data = as_dict(raw.get("data"))
+        self.id = str(raw.get("id") or data.get("id") or "")
         self.name = str(data.get("name") or "")
         self.label = str(data.get("label") or self.name or "Node")
         self.category = str(data.get("category") or "")
-        self.inputs: dict[str, Any] = data.get("inputs") or {}
+        self.inputs: dict[str, Any] = as_dict(data.get("inputs"))
         self.at = scale(raw.get("position"))
 
     def get(self, key: str, default: Any = None) -> Any:
@@ -130,12 +130,14 @@ class Node:
 class FlowiseReader:
     def __init__(self, data: dict[str, Any], name: str | None = None):
         self.name_hint = name
-        self.nodes = {n.id: n for n in (Node(raw) for raw in data.get("nodes") or []) if n.id}
+        self.nodes = {n.id: n for n in (Node(raw) for raw in dicts(data.get("nodes"))) if n.id}
         self.edges: list[dict[str, Any]] = [
             e
-            for e in data.get("edges") or []
-            if e.get("source") in self.nodes and e.get("target") in self.nodes
+            for e in dicts(data.get("edges"))
+            if str(e.get("source")) in self.nodes and str(e.get("target")) in self.nodes
         ]
+        for edge in self.edges:
+            edge["source"], edge["target"] = str(edge["source"]), str(edge["target"])
         self.flow = Flow("flowise")
         self.flow.ids.claim("input")
         self.flow.ids.claim("output")

@@ -261,6 +261,16 @@ def _reduce(
     return kept
 
 
+def as_dict(value: Any) -> dict[str, Any]:
+    """A value from someone else's JSON, as a dict (an empty one when it is something else)."""
+    return value if isinstance(value, dict) else {}
+
+
+def dicts(value: Any) -> list[dict[str, Any]]:
+    """A list from someone else's JSON: only its items that are objects."""
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
 def scale(position: Any, factor: float = 1.0) -> tuple[float, float] | None:
     if isinstance(position, dict):
         try:

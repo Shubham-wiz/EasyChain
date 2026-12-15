@@ -26,7 +26,7 @@ from collections import deque
 from typing import Any
 
 from .base import ImportProblem, ImportResult, Note, ident, one_line
-from .dataflow import Flow, model_for, scale
+from .dataflow import Flow, as_dict, dicts, model_for, scale
 
 MODEL_TYPES = {
     "OpenAIModel": "openai",
@@ -97,7 +97,7 @@ def _value(template: dict[str, Any], *names: str) -> Any:
 def _handle(edge: dict[str, Any], key: str) -> dict[str, Any]:
     """An edge's source or target handle, from its data or from the handle string
     (Langflow writes quotes in it as œ)."""
-    data = edge.get("data") or {}
+    data = as_dict(edge.get("data"))
     if isinstance(data.get(key), dict):
         return data[key]
     raw = edge.get(key)
@@ -112,13 +112,13 @@ def _handle(edge: dict[str, Any], key: str) -> dict[str, Any]:
 
 class Component:
     def __init__(self, node: dict[str, Any]):
-        data = node.get("data") or {}
-        info = data.get("node") or {}
-        self.id: str = str(node.get("id") or data.get("id"))
+        data = as_dict(node.get("data"))
+        info = as_dict(data.get("node"))
+        self.id: str = str(node.get("id") or data.get("id") or "")
         self.type: str = str(data.get("type") or info.get("display_name") or "Component")
         self.name: str = str(info.get("display_name") or self.type)
         self.description: str = str(info.get("description") or "")
-        self.template: dict[str, Any] = info.get("template") or {}
+        self.template: dict[str, Any] = as_dict(info.get("template"))
         self.at = scale(node.get("position"))
 
     def value(self, *names: str) -> Any:
@@ -137,18 +137,18 @@ class Component:
 
 class LangflowReader:
     def __init__(self, data: dict[str, Any]):
-        if isinstance(data.get("flows"), list):
-            data = data["flows"][0]
+        if dicts(data.get("flows")):
+            data = dicts(data["flows"])[0]
         self.data = data
-        graph = data.get("data") or {}
-        self.comps = {c.id: c for c in (Component(n) for n in graph.get("nodes") or []) if c.id}
+        graph = as_dict(data.get("data"))
+        self.comps = {c.id: c for c in (Component(n) for n in dicts(graph.get("nodes"))) if c.id}
         self.flow = Flow("langflow")
         self.flow.ids.claim("input")
         self.flow.ids.claim("output")
         # target -> field -> [(source, output name)]
         self.inputs: dict[str, dict[str, list[tuple[str, str]]]] = {}
         self.edges: list[tuple[str, str, str, str]] = []
-        for edge in graph.get("edges") or []:
+        for edge in dicts(graph.get("edges")):
             source, target = str(edge.get("source")), str(edge.get("target"))
             if source not in self.comps or target not in self.comps:
                 continue

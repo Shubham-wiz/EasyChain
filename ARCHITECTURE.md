@@ -311,6 +311,35 @@ about **40 ms**. A 300-step flow opens on the canvas in under 1 s and pans at ab
   Helper's model usage to that task's `tool_finished` and to the step's total, and emits `todos`
   and `files` events from the tool results. A Helper's own tokens don't stream into the answer.
 
+## 5c. Importing flows (Phase 6.3)
+
+`easychain/importers/` turns a file from elsewhere into a flow spec plus plain-language notes
+(also placed on the canvas, next to where each part was). It never runs what it reads: Python
+is parsed with `ast` (and `tokenize`, for comments), JSON is loaded as data.
+
+- **Easy Chain's own exports read back exactly.** Every step function the compiler writes
+  starts with a `<Step type> · <name>` title (a Code step has it in a comment), so the reader
+  knows each step's type and reads its settings from the code that step's handler wrote. It
+  then compiles what it read and compares each top-level definition with the file: a step
+  whose code was changed by hand becomes a Code step with that code, and anything that no
+  longer reads like an export falls back to the LangGraph reader. Reading the exact shapes
+  (rather than embedding the spec in the export) keeps exported code free of a second copy of
+  the flow, makes hand edits show up instead of being silently undone, and the round-trip test
+  over every template pins the reader to the compiler.
+- **Other LangGraph code maps by shape** (state class, prompt templates and chat models, prebuilt
+  agents and the model + `ToolNode` loop, `interrupt`, routers); a node that does anything else
+  becomes a Code step carrying its source and what it uses from the file, with names that would
+  clash with the generated module renamed by position (comments and layout kept). A router
+  whose rules aren't simple comparisons runs as a Code step whose answer a Decision follows, so
+  behaviour is kept even when it can't be drawn.
+- **Langflow and Flowise** wire outputs into inputs (data flow). Wires become connections from
+  the step that makes a value to the step that uses it; components that aren't steps are
+  bridged over, and a connection already implied by a longer path (or by a Decision's exit) is
+  dropped, so the flow runs each step once, in order.
+- The API (`server/import_api.py`) previews or imports into the request's workspace, needs an
+  Editor (it reads arbitrary files), and is audited as `flow.import`; any unexpected failure in
+  a reader becomes a plain-language 422, never a 500.
+
 ## 6. The web app
 
 - **React 19 + TypeScript + Vite**, **React Flow (xyflow) 12** for the canvas, **Tailwind 4**

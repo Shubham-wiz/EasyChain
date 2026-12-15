@@ -81,6 +81,20 @@ def _name_from(filename: str | None) -> str | None:
 
 def import_text(text: str, filename: str | None = None, fmt: str | None = None) -> ImportResult:
     """Read a flow from text in any supported format."""
+    try:
+        return _import(text, filename, fmt)
+    except ImportProblem:
+        raise
+    except (RecursionError, MemoryError):
+        raise ImportProblem("This file is too deeply nested or too big to read.") from None
+    except Exception as exc:  # a file shaped in a way no importer expected: say so plainly
+        raise ImportProblem(
+            f"Easy Chain couldn't read this file ({type(exc).__name__}: {str(exc)[:200]}). "
+            "Please report it, with the file if you can."
+        ) from exc
+
+
+def _import(text: str, filename: str | None, fmt: str | None) -> ImportResult:
     if len(text) > MAX_IMPORT_CHARS:
         raise ImportProblem(
             f"This file is too big to import ({len(text) // 1000} kB; the most is "

@@ -595,6 +595,50 @@ def test_detect_format():
         import_text("x" * 2_000_001)
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"data": {"nodes": [{"id": "a", "data": {"node": {"template": "x"}}}], "edges": "y"}},
+        {"data": {"nodes": [{"id": "a", "data": {"type": "Prompt", "node": {"template": {}}}}, 1]}},
+        {
+            "nodes": [{"id": ["a"], "data": {"name": "llmChain", "inputs": []}}],
+            "edges": [{"source": {}}],
+        },
+        {"nodes": [{"id": "s", "data": {"name": "startAgentflow", "inputs": None}}], "edges": None},
+        {
+            "nodes": [
+                {
+                    "id": "c",
+                    "data": {
+                        "name": "conversationChain",
+                        "category": "Chains",
+                        "inputs": {"model": 3},
+                    },
+                }
+            ]
+        },
+    ],
+)
+def test_odd_exports_import_or_say_why_never_crash(data):
+    try:
+        result = import_text(json.dumps(data))
+    except ImportProblem as exc:
+        assert str(exc)
+    else:
+        assert result.spec.steps[0].type == "input"
+
+
+def test_an_unexpected_failure_is_still_a_plain_message(monkeypatch):
+    from easychain.importers import langflow
+
+    def broken(data, name=None):
+        raise KeyError("boom")
+
+    monkeypatch.setattr(langflow, "import_langflow", broken)
+    with pytest.raises(ImportProblem, match="couldn't read this file .KeyError"):
+        import_text(fixture("langflow", "basic_prompting.json")[0])
+
+
 def test_notes_are_on_the_canvas():
     result = import_text(*fixture("langgraph", "map_reduce.py"))
     texts = [n.text for n in result.spec.canvas.notes]
