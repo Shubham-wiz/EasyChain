@@ -59,10 +59,16 @@ def using(environment: Environment | None) -> Iterator[None]:
         _current.reset(token)
 
 
+ANY_MODEL = "*"
+
+
 def model_for(model: str) -> str:
-    """The model to call: the environment's swap for it, if it has one."""
+    """The model to call: the environment's swap for it, if it has one. A swap for ``*``
+    replaces every model (``easychain test --model ollama:qwen2.5:7b``)."""
     env = _current.get()
-    return env.models.get(model, model) if env is not None and model else model
+    if env is None or not model:
+        return model
+    return env.models.get(model) or env.models.get(ANY_MODEL) or model
 
 
 def knowledge_for(kb_id: str) -> str:

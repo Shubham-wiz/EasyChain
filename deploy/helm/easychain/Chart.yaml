@@ -1,0 +1,16 @@
+apiVersion: v2
+name: easychain
+description: >-
+  Easy Chain on Kubernetes: the API and web app, workers that run the flows (scaled out),
+  Postgres (bundled, or your own), an optional ingress, and the secrets they need.
+type: application
+version: 0.5.0
+appVersion: "0.5.0"
+home: https://github.com/Shubham-wiz/EasyChain
+sources:
+  - https://github.com/Shubham-wiz/EasyChain
+keywords:
+  - langgraph
+  - langchain
+  - llm
+  - agents

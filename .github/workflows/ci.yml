@@ -219,3 +219,56 @@ jobs:
           for i in $(seq 1 60); do curl -sf localhost:8000/api/health && break; sleep 2; done
           EXPECT_SANDBOX=1 ./scripts/compose-smoke.sh
           docker compose -f docker-compose.yml -f docker-compose.sandbox.yml down -v
+
+  helm:
+    # Phase 6 "Done when" #4: the Helm chart deploys to a local Kubernetes (kind) cluster and
+    # passes the smoke test (decision 6.1).
+    name: Helm chart on kind
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - name: Lint the chart (bundled Postgres; and your own database with ingress and autoscaling)
+        run: |
+          helm lint deploy/helm/easychain
+          helm lint deploy/helm/easychain --set postgres.enabled=false \
+            --set externalDatabase.url=postgresql://u:p@db/x --set ingress.enabled=true \
+            --set worker.autoscaling.enabled=true
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: easychain
+      - name: Build the image and load it into the cluster
+        run: |
+          docker build -t easychain:ci .
+          kind load docker-image easychain:ci --name easychain
+      - name: Install the chart
+        run: |
+          helm install ec deploy/helm/easychain --wait --timeout 6m \
+            --set image.repository=easychain --set image.tag=ci --set image.pullPolicy=Never
+          kubectl get pods -o wide
+      - name: The API asks for sign-in and the first Owner's code is in its log
+        run: |
+          kubectl port-forward svc/ec-easychain 8000:80 >/tmp/port-forward.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8000/api/health && break; sleep 1; done
+          curl -sf localhost:8000/api/health | grep -q '"database":"postgresql"'
+          curl -sf localhost:8000/api/auth/status | grep -q '"setup_needed":true'
+          kubectl logs deploy/ec-easychain-api | grep -q "enter the code"
+      - name: A flow runs on a worker
+        run: EASYCHAIN_CLI="kubectl exec -i deploy/ec-easychain-api -- easychain" ./scripts/compose-smoke.sh
+      - name: An upgrade keeps the vault key and the database password
+        run: |
+          before=$(kubectl get secret ec-easychain-secrets -o jsonpath='{.data}')
+          helm upgrade ec deploy/helm/easychain --wait --timeout 6m --reuse-values --set worker.replicas=3
+          after=$(kubectl get secret ec-easychain-secrets -o jsonpath='{.data}')
+          [ "$before" = "$after" ] || { echo "helm upgrade changed the generated secrets"; exit 1; }
+          kubectl rollout status deploy/ec-easychain-worker --timeout=3m
+          [ "$(kubectl get deploy ec-easychain-worker -o jsonpath='{.status.readyReplicas}')" = 3 ]
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          kubectl get pods -o wide || true
+          kubectl describe pods || true
+          kubectl logs deploy/ec-easychain-api --all-containers || true
+          kubectl logs deploy/ec-easychain-worker --all-containers || true

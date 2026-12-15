@@ -1,0 +1,24 @@
+Easy Chain {{ .Chart.AppVersion }} is installed as "{{ .Release.Name }}".
+
+{{- if .Values.ingress.enabled }}
+Open: {{ if .Values.ingress.tls }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}
+{{- else }}
+Open it on this computer:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "easychain.fullname" . }} 8000:{{ .Values.api.service.port }}
+  then http://localhost:8000
+{{- end }}
+
+{{- if eq (toString .Values.auth) "on" }}
+
+Sign-in is on. The first account (an Owner) needs the code the API printed:
+  kubectl logs -n {{ .Release.Namespace }} deploy/{{ include "easychain.fullname" . }}-api | grep -A2 "enter the code"
+{{- end }}
+
+Workers: {{ if .Values.worker.autoscaling.enabled }}{{ .Values.worker.autoscaling.minReplicas }}–{{ .Values.worker.autoscaling.maxReplicas }} (scaled on CPU){{ else }}{{ .Values.worker.replicas }}{{ end }}.
+Code steps run inside the workers here: the Docker sandbox isn't available on Kubernetes yet,
+and the check before a run says so. Keep Code steps to people you trust (Editors).
+{{- if eq .Values.persistence.accessMode "ReadWriteOnce" }}
+
+The shared data folder is ReadWriteOnce: keep the API and the workers on one node, or use a
+storage class with ReadWriteMany (persistence.accessMode).
+{{- end }}

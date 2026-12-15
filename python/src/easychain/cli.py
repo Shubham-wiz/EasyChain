@@ -170,6 +170,26 @@ def _parse_inputs(args: argparse.Namespace) -> dict[str, Any]:
     return inputs
 
 
+def _models(args: argparse.Namespace) -> Any:
+    """--model: every AI step uses this model instead (a local one, say), like an environment's
+    model swap. Without it, the flows' own models."""
+    import contextlib
+
+    from .environments import ANY_MODEL, Environment, using
+
+    model = getattr(args, "model", None)
+    if not model:
+        return contextlib.nullcontext()
+    return using(Environment("test", {ANY_MODEL: model}))
+
+
+def _stand_in(args: argparse.Namespace) -> bool | None:
+    """--stand-in, --real-model (or --model, which is a real model) or, unset, the file's say."""
+    if args.stand_in:
+        return True
+    return False if args.real_model or getattr(args, "model", None) else None
+
+
 def _sandbox(args: argparse.Namespace) -> Any:
     """--sandbox auto|docker|off, else EASYCHAIN_SANDBOX (by default auto)."""
     from .runtime.sandbox import SandboxSettings
@@ -721,10 +741,10 @@ def cmd_test(args: argparse.Namespace) -> int:
     from .testsets import run_test_set
 
     variables = dict(v.split("=", 1) for v in args.var or [])
-    stand_in = True if args.stand_in else False if args.real_model else None
-    results = _platform.run(
-        run_test_set(args.file, variables, stand_in=stand_in, sandbox=_sandbox(args))
-    )
+    with _models(args):
+        results = _platform.run(
+            run_test_set(args.file, variables, stand_in=_stand_in(args), sandbox=_sandbox(args))
+        )
     passed = sum(r.passed for r in results)
     for r in results:
         print(f"{'✓' if r.passed else '✗'} {r.name}")
@@ -746,22 +766,23 @@ def cmd_eval(args: argparse.Namespace) -> int:
     default = path.with_name(path.name.removesuffix(".tests.yaml") + ".baseline.json")
     baseline_path = Path(args.baseline) if args.baseline else default
     variables = dict(v.split("=", 1) for v in args.var or [])
-    stand_in = True if args.stand_in else False if args.real_model else None
+    stand_in = _stand_in(args)
     try:
         baseline = None if args.save_baseline else load_baseline(baseline_path)
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 2
-    evaluation = _platform.run(
-        run_evaluation(
-            path,
-            variables=variables,
-            stand_in=stand_in,
-            repeat=args.repeat,
-            budget=args.budget,
-            sandbox=_sandbox(args),
+    with _models(args):
+        evaluation = _platform.run(
+            run_evaluation(
+                path,
+                variables=variables,
+                stand_in=stand_in,
+                repeat=args.repeat,
+                budget=args.budget,
+                sandbox=_sandbox(args),
+            )
         )
-    )
     gate(evaluation, baseline, max_slower=args.max_slower, max_costlier=args.max_costlier)
     changes = {r["name"]: r for r in (evaluation.comparison or {}).get("cases", [])}
     for case in evaluation.cases:
@@ -962,6 +983,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="use the flow's real model even if the file says stand_in: true (needs a key)",
     )
     p.add_argument(
+        "--model",
+        metavar="PROVIDER:MODEL",
+        help="use this model for every AI step instead of the flows' own, e.g. a local one: "
+        "ollama:qwen2.5:7b (implies --real-model)",
+    )
+    p.add_argument(
         "--sandbox",
         choices=["auto", "docker", "off"],
         help="where Code steps run: auto (Docker when it's there; the default, or "
@@ -985,6 +1012,12 @@ def build_parser() -> argparse.ArgumentParser:
     which.add_argument("--stand-in", action="store_true", help="use the stand-in AI (no keys)")
     which.add_argument(
         "--real-model", action="store_true", help="use the flows' real models (needs their keys)"
+    )
+    p.add_argument(
+        "--model",
+        metavar="PROVIDER:MODEL",
+        help="use this model for every AI step instead of the flows' own, e.g. a local one: "
+        "ollama:qwen2.5:7b (implies --real-model)",
     )
     p.add_argument(
         "--max-slower", type=float, metavar="PERCENT", help="fail when the run is this much slower"
@@ -1025,7 +1058,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--image", default="easychain-flows:latest", help="the bundle's image name (compose)"
     )
-    p.add_argument("--base", help="the Easy Chain image to build on (default: easychain:VERSION)")
+    p.add_argument(
+        "--base",
+        help="the Easy Chain image to build on (default: the published "
+        "ghcr.io/shubham-wiz/easychain:VERSION)",
+    )
     p.set_defaults(func=cmd_deploy)
 
     p = sub.add_parser("schema", help="print the flow spec JSON Schema")

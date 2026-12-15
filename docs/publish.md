@@ -125,8 +125,11 @@ A **Compose bundle** has:
 
 Runs, secrets and people live in the volumes, so rebuilding with new flows keeps them.
 
-Both build on the Easy Chain image `easychain:<version>`. Build it from Easy Chain's source
-first: `docker build -t easychain:0.5.0 .`.
+Both build on the published Easy Chain image `ghcr.io/shubham-wiz/easychain:<version>`, which
+Docker pulls when it's first needed (release images are built on each version tag, decision
+6.3). To build on an Easy Chain you built from source instead, give it with `--base`:
+`docker build -t easychain:local .`, then `easychain deploy image my-flows --base easychain:local`.
+To run Easy Chain on Kubernetes, see [kubernetes.md](kubernetes.md).
 
 ## Publishing from CI: `easychain publish`
 

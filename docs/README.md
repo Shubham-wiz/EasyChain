@@ -15,6 +15,7 @@ Start with the [project README](../README.md). This page lists every document.
 | [people.md](people.md) | People and sign-in: when it's on, the first account, roles, adding people, keys for scripts, the API |
 | [testing.md](testing.md) | Test Sets and Checks: the Tests tab, the file, every check (values, the run, budgets, the AI judge), the command line, the API |
 | [publish.md](publish.md) | Environments and Publish: dev, staging and production, promotion, access keys and rate limits, chat links and the widget, `easychain deploy` and `easychain publish`, the API |
+| [kubernetes.md](kubernetes.md) | Easy Chain on Kubernetes: the Helm chart, what it makes, settings, model keys, several nodes, published images |
 | [dashboard.md](dashboard.md) | The dashboard: runs, failures, time to finish, tokens and cost per day, per flow and environment, the API |
 | [tracing.md](tracing.md) | Tracing: OpenTelemetry (what each span holds, one trace per run) and LangSmith (with the workspace's key), exported code, the API |
 | [gateway.md](gateway.md) | The model gateway: what model calls cost (per flow, person, environment, model, run), budgets and alerts, caching answers, fallbacks, retries, smoothing, prices, the API |

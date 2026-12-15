@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
-# Run a flow through the Compose stack: the API queues it, a worker runs it.
-# Sign-in is on in Docker, so this makes an Owner and an API key with the command line first
-# (or uses EASYCHAIN_KEY if it is set). COMPOSE is how to reach the stack's containers.
+# Run a flow through the Compose stack (or a Kubernetes install): the API queues it, a worker
+# runs it. Sign-in is on, so this makes an Owner and an API key with the command line first
+# (or uses EASYCHAIN_KEY if it is set). EASYCHAIN_CLI runs `easychain` where the API runs:
+# by default in the Compose service; for Kubernetes, e.g.
+#   EASYCHAIN_CLI="kubectl exec -i deploy/ec-easychain-api -- easychain"
 set -euo pipefail
 BASE=${BASE:-http://localhost:8000}
 COMPOSE=${COMPOSE:-docker compose}
+EASYCHAIN_CLI=${EASYCHAIN_CLI:-$COMPOSE exec -T easychain easychain}
 
 code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/flows")
 [ "$code" = 401 ] || { echo "Expected the API to ask for sign-in (401), got $code"; exit 1; }
 if [ -z "${EASYCHAIN_KEY:-}" ]; then
   email="smoke-$(date +%s)@example.com"
   echo "a smoke test password" \
-    | $COMPOSE exec -T easychain easychain users add "$email" --role owner --password-stdin
-  EASYCHAIN_KEY=$($COMPOSE exec -T easychain easychain keys create "$email" --name "smoke test" | tr -d '\r')
+    | $EASYCHAIN_CLI users add "$email" --role owner --password-stdin
+  EASYCHAIN_KEY=$($EASYCHAIN_CLI keys create "$email" --name "smoke test" | tr -d '\r')
 fi
 curl() { command curl -H "Authorization: Bearer $EASYCHAIN_KEY" "$@"; }
 flow=$(curl -sf -X POST "$BASE/api/flows" -H 'Content-Type: application/json' -d '{

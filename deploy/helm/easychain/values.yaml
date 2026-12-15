@@ -1,0 +1,113 @@
+# Easy Chain on Kubernetes. The defaults give a working install on one node (a kind cluster,
+# say): the API, two workers, a bundled Postgres with pgvector, sign-in on. See docs/kubernetes.md.
+
+image:
+  # Release images are published here for each version tag (decision 6.3).
+  repository: ghcr.io/shubham-wiz/easychain
+  # Defaults to the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Links in notifications and the chat page point here; its host name is also allowed by the
+# API's host check. Set it to the address people use (the ingress host, say).
+publicUrl: ""
+# More host names the API answers to (the API refuses unknown Host headers: DNS rebinding).
+allowedHosts: []
+# Sign-in: "on" (the default here) or "off" (only on a cluster no one else can reach).
+# The first account (an Owner) needs a code from the API's log:
+#   kubectl logs deploy/<release>-easychain-api | grep -A2 "enter the code"
+auth: "on"
+# Where server-side fetches may go: open, public (the default on a network) or allow-list.
+egress: ""
+# Extra environment variables for the API and the workers (model keys, say):
+#   env:
+#     - name: OPENAI_API_KEY
+#       valueFrom: {secretKeyRef: {name: model-keys, key: openai}}
+env: []
+envFrom: []
+
+# The key that encrypts the secrets vault (a Fernet key). Left empty, one is made at install
+# and kept across upgrades. Secrets saved with one key can't be read with another, so give
+# your own (or an existing Secret) if the release may be reinstalled.
+secretKey:
+  value: ""
+  existingSecret: ""
+  existingSecretKey: secret-key
+
+api:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+  service:
+    type: ClusterIP
+    port: 80
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+worker:
+  replicas: 2
+  # Runs at once per worker.
+  concurrency: 4
+  resources:
+    requests: {cpu: 200m, memory: 384Mi}
+    limits: {memory: 2Gi}
+  # Workers can be scaled on CPU. Stopping or losing a worker is safe: its runs are handed back
+  # (or taken over when its lease runs out) and carry on in another one.
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  # A stopping worker hands its jobs back; give it time to do so.
+  terminationGracePeriodSeconds: 30
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Flows, the secrets vault and uploads live in one folder that the API and every worker share.
+# ReadWriteOnce works when they all run on one node; on several nodes use a storage class with
+# ReadWriteMany (NFS, CephFS, Azure Files, EFS…).
+persistence:
+  size: 5Gi
+  accessMode: ReadWriteOnce
+  storageClass: ""
+  existingClaim: ""
+
+# The bundled Postgres (one replica, with pgvector for Knowledge Base search). For production,
+# turn it off and give your own database below.
+postgres:
+  enabled: true
+  image: pgvector/pgvector:pg16
+  user: easychain
+  database: easychain
+  # Left empty, a password is made at install and kept across upgrades.
+  password: ""
+  storage:
+    size: 8Gi
+    storageClass: ""
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+
+# Your own Postgres (used when postgres.enabled is false): a URL, or a Secret holding one.
+externalDatabase:
+  url: ""
+  existingSecret: ""
+  existingSecretKey: database-url
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: easychain.example.com
+  tls: []
+  #  - secretName: easychain-tls
+  #    hosts: [easychain.example.com]
+
+podSecurityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  runAsNonRoot: true

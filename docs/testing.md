@@ -195,6 +195,29 @@ Each case shows ✓ or ✗, what failed, and (with –) what was skipped. The ex
 when every case passed. For CI, `easychain eval` compares the run with a baseline instead, so
 only what got worse fails ([ci.md](ci.md)).
 
+### With a model on your own computer
+
+`--model` runs every AI step with one model instead of the flows' own, without editing them
+(it is a real model, so the cases' scripts are ignored). It works with `easychain test` and
+`easychain eval`, and costs nothing with a local model:
+
+```bash
+# Ollama (ollama.com): ollama pull qwen2.5:7b
+easychain test support-bot.tests.yaml --model ollama:qwen2.5:7b
+
+# Docker Desktop's model runner (docker model pull ai/qwen2.5), through its OpenAI-style API.
+# From the host it needs "host-side TCP support" in Docker Desktop's AI settings (port 12434);
+# from a container the address is http://model-runner.docker.internal/engines/v1.
+OPENAI_BASE_URL=http://localhost:12434/engines/v1 OPENAI_API_KEY=local \
+  easychain test smart-summary.tests.yaml --model openai:ai/qwen2.5
+```
+
+Small local models check that a flow works end to end with a real model; they are weaker than
+the big hosted ones, so a case can fail because of the model rather than the flow. Agent
+steps need a model that can **call tools**: in Ollama, Qwen 2.5 and Llama 3.1/3.2 can. Gemma 3n
+through Docker's model runner answers in plain text instead of calling tools, so with it only
+flows without agents can pass.
+
 ## The API
 
 ```

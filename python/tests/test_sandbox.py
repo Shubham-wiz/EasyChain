@@ -313,7 +313,11 @@ def _code_flow() -> object:
                 "id": "work",
                 "type": "code",
                 "settings": {
-                    "code": code("import os\nreturn {'double': data['n'] * 2, 'uid': os.getuid()}"),
+                    # os.getuid doesn't exist on Windows (the sandbox itself is always Linux).
+                    "code": code(
+                        "import os\n"
+                        "return {'double': data['n'] * 2, 'uid': getattr(os, 'getuid', lambda: None)()}"
+                    ),
                 },
             },
             output_step("double", "uid"),
@@ -332,7 +336,7 @@ async def test_a_flows_code_step_runs_in_the_sandbox():
     assert final["output"] == {"double": 8, "uid": 65534}
     # The same flow with the sandbox off runs in Easy Chain's process.
     final, _ = await run_flow(spec, {"n": 4}, RunOptions(sandbox=SandboxSettings(mode="off")))
-    assert final["output"] == {"double": 8, "uid": os.getuid()}
+    assert final["output"] == {"double": 8, "uid": getattr(os, "getuid", lambda: None)()}
 
 
 @needs_docker

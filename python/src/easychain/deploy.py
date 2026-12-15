@@ -176,8 +176,8 @@ README = """# {name}
 
 Easy Chain {version} with {count} flow(s), made by `easychain deploy compose`.
 
-1. If the image `{base}` isn't on this machine, build it from Easy Chain's source:
-   `docker build -t {base} PATH/TO/EasyChain`.
+1. The bundle builds on `{base}`, which Docker pulls when it's first needed. To build on an
+   Easy Chain you built yourself instead, change the `FROM` line in `Dockerfile`.
 2. Copy `.env.example` to `.env` and fill it in.
 3. `docker compose up -d`, then open the address in `EASYCHAIN_PUBLIC_URL`. The first account
    (an Owner) needs the code in `docker compose logs easychain`.
@@ -208,8 +208,13 @@ def _stage(flows: Path, into: Path) -> int:
     return sum(1 for p in files if p.name.endswith(".flow.yaml"))
 
 
+# Release images are published here on each version tag (decision 6.3).
+IMAGE = "ghcr.io/shubham-wiz/easychain"
+
+
 def default_base() -> str:
-    return f"easychain:{__version__}"
+    """This version's published image; `--base` names another (one built from source, say)."""
+    return f"{IMAGE}:{__version__}"
 
 
 def compose_bundle(
@@ -257,8 +262,8 @@ def build_image(
         done = run([docker, "build", "-t", name, str(context)], check=False)
         if getattr(done, "returncode", 1) != 0:
             raise DeployError(
-                f"docker build failed. If the base image {base or default_base()} is missing, "
-                "build it from Easy Chain's source first: docker build -t "
-                f"{base or default_base()} PATH/TO/EasyChain"
+                f"docker build failed. Check that Docker can pull {base or default_base()}, or "
+                "build Easy Chain from source (docker build -t easychain:local PATH/TO/EasyChain) "
+                "and pass --base easychain:local."
             )
     return count

@@ -31,6 +31,12 @@ In Docker, people sign in. The first account (an Owner) needs the code that
 `docker compose logs easychain` shows; then add your team under Settings → People
 ([docs/people.md](docs/people.md)). From source on your own computer, sign-in is off, as before.
 
+**On Kubernetes** (the Helm chart; API, scalable workers, Postgres, optional ingress):
+
+```bash
+helm install easychain deploy/helm/easychain     # see docs/kubernetes.md
+```
+
 **From source** on Windows, macOS or Linux (needs [uv](https://docs.astral.sh/uv/) and
 [pnpm](https://pnpm.io/), Node 20+):
 
@@ -361,7 +367,7 @@ updated in the same commit as the work (decision 5.6). Each phase's report has t
 - [ ] ⬜ 6.3 Import (LangGraph code, other builders)
 - [ ] ⬜ 6.4 Real-time collaboration
 - [ ] ⬜ 6.5 Prompt optimisation from Test Sets
-- [ ] 🚧 6.6 Helm chart and published images (ghcr.io, on version tags)
+- [ ] 🚧 6.6 Helm chart (`deploy/helm/easychain`: API, scalable workers, Postgres or your own, ingress, kept secrets) tested on kind in CI, and published images and chart on ghcr.io for each version tag (F45, F46, F47) ([docs](docs/kubernetes.md))
 
 ### Fix later
 
@@ -406,7 +412,7 @@ yet.
 | F34 | **Run all** in the Tests tab waits for every case in one request; a long Test Set with real models can outlast a proxy's timeout | 5.1 | backlog (stream results; kept Test Runs already run on a worker) |
 | F35 | A chat link's per-visitor limit counts the address the server sees: behind a proxy, every visitor shares the proxy's | 5.4 | backlog (trust the proxy's forwarded address when configured) |
 | F36 | The hosted chat page shows replies as plain text: no Markdown, citations or Ask a Human answers | 5.4 | backlog |
-| F37 | `easychain deploy` builds on an Easy Chain image you build yourself; there's no published image yet | 5.4 | backlog (publish images to a registry with releases) |
+| F37 | ~~`easychain deploy` builds on an Easy Chain image you build yourself; there's no published image yet~~ | 5.4 | ✅ Fixed in 6.6 (release images on ghcr.io for each version tag; `easychain deploy` builds on them) |
 | F38 | Smoothing (requests a second per provider) is per server process: with several workers, a provider sees up to that many times the rate | 5.5 | backlog (a shared limiter in the database or Redis) |
 | F39 | Budgets are checked before each model call, so calls already under way (parallel steps, several workers) can take spending a little past the limit | 5.5 | by design; documented |
 | F40 | `model_calls` keeps every call: nothing removes old rows | 5.5 | backlog (a retention setting, or rolling old rows up per day) |
@@ -414,6 +420,9 @@ yet.
 | F42 | The answer cache is exact: a question worded differently is a new call (no semantic cache) | 5.5 | backlog |
 | F43 | OpenTelemetry is OTLP over HTTP only (no gRPC), and a run's spans are sent when each part of it ends, so a run that hangs shows nothing until it stops; Test Runs and the copilot aren't traced | 5.7 | backlog |
 | F44 | The dashboard reads up to 100,000 runs of the period and adds them up in the server: very busy workspaces need daily totals kept in the database | 5.7 | backlog (a daily rollup table) |
+| F45 | On Kubernetes, Code steps run inside the workers: the Docker sandbox needs a Docker daemon, which a pod doesn't have | 6.6 | backlog (a Kubernetes sandbox backend: a Job or a gVisor RuntimeClass per call) |
+| F46 | The Helm chart's shared data folder (flows, vault, uploads) is ReadWriteOnce by default, so the API and workers stay on one node unless the cluster has ReadWriteMany storage | 6.6 | backlog (keep flows and the vault in the database) |
+| F47 | GitHub makes the first release's image and chart private; the owner sets them public once | 6.6 | the owner, after the first version tag |
 
 ## Licence
 

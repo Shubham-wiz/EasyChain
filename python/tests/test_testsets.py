@@ -40,3 +40,21 @@ async def test_the_real_model_can_be_used_even_if_the_file_says_stand_in(tmp_pat
     [real] = await run_test_set(path, stand_in=False)
     assert real.passed, real.failures
     assert not real.output["answer"].startswith("[Stand-in AI")
+
+
+def test_one_model_can_stand_in_for_every_flow_model(tmp_path, fake_openai, capsys):
+    """`--model` swaps every AI step's model (a local one, say) without editing the flows."""
+    from easychain.cli import main
+    from easychain.environments import ANY_MODEL, Environment, model_for, using
+
+    with using(Environment("test", {ANY_MODEL: "ollama:qwen2.5:7b", "openai:a": "openai:b"})):
+        assert model_for("openai:a") == "openai:b"  # a swap for that model wins
+        assert model_for("anthropic:claude-x") == "ollama:qwen2.5:7b"
+    assert model_for("anthropic:claude-x") == "anthropic:claude-x"
+
+    path = write(
+        tmp_path,
+        "stand_in: true\ncases:\n- name: says something\n  inputs: {question: hi}\n"
+        "  expect:\n    output.answer: {contains: '[fake gpt-swapped]'}\n",
+    )
+    assert main(["test", str(path), "--model", "openai:gpt-swapped"]) == 0, capsys.readouterr()
