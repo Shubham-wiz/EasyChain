@@ -53,7 +53,12 @@ def test_health_and_catalog(client):
         "jump",
         "subflow",
         "ask_human",
+        # Custom steps (docs/custom-steps.md): the generic entry stays out of the Step library;
+        # each installed package version adds its own.
+        "custom",
     ]
+    custom = next(s for s in catalog["steps"] if s["type"] == "custom")
+    assert custom["in_palette"] is False and "key" not in custom
     ai = next(s for s in catalog["steps"] if s["type"] == "ai_model")
     assert ai["label"] == "AI Model" and ai["technical"].startswith("Chat model")
     assert ai["defaults"]["model"] == "openai:gpt-4o-mini"
