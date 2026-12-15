@@ -42,8 +42,9 @@ All phases are summarised in [report.md](../report.md). Every step is marked in 
    milestone's state. **The owner's to do:** add the model keys as repository secrets
    (decision 6.4).
 4. **One review item is left on purpose** ([review.md](review.md)): before a release, run the
-   agent templates' Test Sets with a real model (`--real-model`). The address filter for
-   server-side fetches is done (5.6f).
+   agent templates' Test Sets with a real model (`--real-model`, or `--model` for a local one).
+   With a local Gemma 3n, every template without agents passes; the agent templates need a
+   model that can call tools (F51). The address filter for server-side fetches is done (5.6f).
 
 ## Phases
 
@@ -115,6 +116,11 @@ real-model workflow is started by hand and needs API keys as repository secrets.
 9. ~~**The Phase 5 report**~~ (done): [phase-5.md](../phases/phase-5.md).
 10. ~~**The owner's review**~~ (done): the recommended answers (decisions 6.1–6.5).
 11. **Now: Phase 6.**
+    - ~~6.6 Helm chart and published images~~ (done): `deploy/helm/easychain`, installed on kind
+      in CI with a flow run and an upgrade check ("Done when" #4); a Release workflow publishes
+      the image and chart to ghcr.io on version tags ([kubernetes.md](../kubernetes.md)).
+    - ~~Model-call records~~ (done, decision 6.5): kept a year, rolled up into daily totals.
+    - 6.1 LangGraph.js export and 6.3 Import: in progress.
 
 ## GitHub
 

@@ -362,12 +362,13 @@ updated in the same commit as the work (decision 5.6). Each phase's report has t
 
 ### Phase 6: Ecosystem 🚧 ([plan](docs/ROADMAP.md#phase-6-ecosystem), decisions 6.1–6.5)
 
-- [ ] ⬜ 6.1 LangGraph.js export
+- [x] ⚠️ Model-call records kept a year (a setting), older ones rolled up into daily totals the dashboard reads (decision 6.5; closes F40 and F44; F48–F50) ([docs](docs/dashboard.md))
+- [ ] 🚧 6.1 LangGraph.js export
 - [ ] ⬜ 6.2 Custom step registry
-- [ ] ⬜ 6.3 Import (LangGraph code, other builders)
+- [ ] 🚧 6.3 Import (LangGraph code, other builders)
 - [ ] ⬜ 6.4 Real-time collaboration
 - [ ] ⬜ 6.5 Prompt optimisation from Test Sets
-- [ ] 🚧 6.6 Helm chart (`deploy/helm/easychain`: API, scalable workers, Postgres or your own, ingress, kept secrets) tested on kind in CI, and published images and chart on ghcr.io for each version tag (F45, F46, F47) ([docs](docs/kubernetes.md))
+- [x] ⚠️ 6.6 Helm chart (`deploy/helm/easychain`: API, scalable workers, Postgres or your own, ingress, kept secrets) tested on kind in CI, and published images and chart on ghcr.io for each version tag (F45, F46, F47) ([docs](docs/kubernetes.md))
 
 ### Fix later
 
@@ -415,14 +416,18 @@ yet.
 | F37 | ~~`easychain deploy` builds on an Easy Chain image you build yourself; there's no published image yet~~ | 5.4 | ✅ Fixed in 6.6 (release images on ghcr.io for each version tag; `easychain deploy` builds on them) |
 | F38 | Smoothing (requests a second per provider) is per server process: with several workers, a provider sees up to that many times the rate | 5.5 | backlog (a shared limiter in the database or Redis) |
 | F39 | Budgets are checked before each model call, so calls already under way (parallel steps, several workers) can take spending a little past the limit | 5.5 | by design; documented |
-| F40 | `model_calls` keeps every call: nothing removes old rows | 5.5 | backlog (a retention setting, or rolling old rows up per day) |
+| F40 | ~~`model_calls` keeps every call: nothing removes old rows~~ | 5.5 | ✅ Fixed by decision 6.5 (kept a year by default, a setting; older calls rolled up per day) |
 | F41 | Embedding calls (reading and searching Knowledge Bases) aren't recorded or budgeted; only chat models are | 5.5 | backlog |
 | F42 | The answer cache is exact: a question worded differently is a new call (no semantic cache) | 5.5 | backlog |
 | F43 | OpenTelemetry is OTLP over HTTP only (no gRPC), and a run's spans are sent when each part of it ends, so a run that hangs shows nothing until it stops; Test Runs and the copilot aren't traced | 5.7 | backlog |
-| F44 | The dashboard reads up to 100,000 runs of the period and adds them up in the server: very busy workspaces need daily totals kept in the database | 5.7 | backlog (a daily rollup table) |
+| F44 | ~~The dashboard reads up to 100,000 runs of the period and adds them up in the server: very busy workspaces need daily totals kept in the database~~ | 5.7 | ✅ Fixed by decision 6.5 (daily totals; only today's and unfinished runs are read live) |
 | F45 | On Kubernetes, Code steps run inside the workers: the Docker sandbox needs a Docker daemon, which a pod doesn't have | 6.6 | backlog (a Kubernetes sandbox backend: a Job or a gVisor RuntimeClass per call) |
 | F46 | The Helm chart's shared data folder (flows, vault, uploads) is ReadWriteOnce by default, so the API and workers stay on one node unless the cluster has ReadWriteMany storage | 6.6 | backlog (keep flows and the vault in the database) |
 | F47 | GitHub makes the first release's image and chart private; the owner sets them public once | 6.6 | the owner, after the first version tag |
+| F48 | Daily totals are made only by workers that fire schedules: with every worker on `--no-schedules`, nothing is rolled up or deleted (figures stay right, just slower); there's no `easychain db rollup` and no roll-up status in `easychain db status` | decision 6.5 | backlog |
+| F49 | A model call written more than an hour after its day ended (clocks off by over an hour) is missing from that day's totals | decision 6.5 | backlog |
+| F50 | Upgrading a large Postgres `runs` table to migration 0010 builds `ix_runs_rollup` without CONCURRENTLY, so writes to runs wait while it builds | decision 6.5 | backlog |
+| F51 | The real-model check with a local model: Gemma 3n through Docker's model runner can't call tools, so the agent templates need another local model (one with tool calls, e.g. Qwen 2.5 in Ollama) or the hosted-model workflow | 6 (real-model check) | the owner: install Ollama with a tool-calling model, or add the keys (decision 6.4) |
 
 ## Licence
 

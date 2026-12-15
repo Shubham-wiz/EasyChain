@@ -178,3 +178,10 @@ Open:
 - Phase 3's "Done when" is still proven only with the scripted stand-in AI in CI. Run
   `easychain test python/src/easychain/templates/sql-analyst.tests.yaml --real-model` (and the
   support bot's) with a key before a release.
+  On 2026-12-15 every template ran with a **local model** instead (Gemma 3n E4B,
+  `ai/gemma3n:4B-Q4_K_M` in Docker's model runner, `easychain test --model`): the flows without
+  agents passed (approve-reply 12/12, chat-assistant 12/12, reply-to-feedback 10/10,
+  smart-summary 10/10, summarise-many-pages 11/11, summarise-url 12/12, support-bot 11/12). The
+  agent templates failed because Gemma 3n gives no tool calls through that runner (sql-analyst
+  0/10, research-assistant 0/10, handoff-chat 0/10, plan-and-execute 1/10, inbox-triage 2/10,
+  supervisor-team 3/10), so they still need a model with tool calls (F51).
