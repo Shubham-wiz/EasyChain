@@ -20,6 +20,7 @@ Every request that changes something and succeeds is recorded:
 | Triggers | added, changed, removed, and each run a webhook or upload started |
 | Knowledge Bases | made, changed, deleted, documents added or removed |
 | Skills | saved, deleted |
+| Custom steps | made, saved, deleted, tested, published, shared, no longer shared, installed, removed, imported (the package and version, never its code) ([custom-steps.md](custom-steps.md)) |
 | Secrets | set, deleted (the name only, never the value) |
 | Settings | the copilot, MCP servers, sandbox and notifications changed, the sandbox prepared, test notifications sent |
 | People | added, changed (role, switched off or on, a new password), removed |

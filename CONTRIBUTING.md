@@ -39,6 +39,10 @@ Compiler code (`compiler/`, `steps/`) must stay at or above 90% coverage.
 
 ## Adding a step type
 
+A step that only needs a form and some code doesn't need a new step type: make it a
+[custom step](docs/custom-steps.md) package. A new step type is for what a package can't do
+(its own code generation, tools, exits, pauses).
+
 1. **Settings model**: add `XSettings` and `XStep` to `python/src/easychain/spec/models.py`,
    include it in the `Step` union and `STEP_MODELS`, then run `pnpm schema`.
 2. **Handler**: subclass `StepHandler` in `python/src/easychain/steps/`. It needs a plain-language

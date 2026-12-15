@@ -9,6 +9,7 @@ projects. Each workspace keeps its own:
 - triggers (webhooks, schedules, uploads, mailboxes, after another flow);
 - Knowledge Bases;
 - skills;
+- installed [custom steps](custom-steps.md), and the ones it made;
 - secrets and API keys (its own vault);
 - MCP servers, notifications and the copilot's model;
 - long-term memory;
@@ -17,6 +18,9 @@ projects. Each workspace keeps its own:
 
 People in one workspace can't see or change another's. A webhook or a schedule runs its flow
 in the trigger's workspace, with that workspace's secrets.
+
+A workspace's Owner can share a published custom step with **every workspace** on the server;
+each workspace still chooses whether to install it ([custom-steps.md](custom-steps.md)).
 
 Some things apply to **every workspace**, and only the server's Owners change them:
 

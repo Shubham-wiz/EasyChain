@@ -373,6 +373,34 @@ is parsed with `ast` (and `tokenize`, for comments), JSON is loaded as data.
   Editor (it reads arbitrary files), and is audited as `flow.import`; any unexpected failure in
   a reader becomes a plain-language 422, never a 500.
 
+## 5d. Custom steps (Phase 6.2)
+
+A custom step is a package of data, not a plugin: a manifest (`step.yaml`: id, version, form,
+what it reads and writes, packages, network), `step.py`, an optional `step.js`, and a Test Set
+(`custom_steps/package.py`). One step type, `custom`, uses any of them by id and exact version
+(`settings: {package, version, values}`); its handler (`steps/custom.py`) reads the installed
+package and behaves as the package says.
+
+- **It compiles like a Code step.** The package's `run(data, settings)` is written into the
+  module once (renamed `run_<id>`, imports hoisted), registered in `code_functions` so the
+  runtime runs it in the sandbox with the egress rules, and each step builds its `settings` from
+  its values (templates through `fill`, side effects through `run_once`). The export carries the
+  code, so it needs neither Easy Chain nor the package. The TypeScript generator puts `step.js`
+  in `src/code/custom-<id>-<version>.js`.
+- **Installed packages are files**, in `<workspace>/steps/<id>/<version>/`, found the way the
+  Skills library is (a context variable the workspace sets per request; the CLI sets it from
+  the flow's folder). So flows that use them go into git with them, compile offline, and
+  `easychain deploy` copies them. The installed packages a flow uses (with checksums) are part
+  of the compile cache key.
+- **The registry is in the database** (`step_packages` for the drafts, `step_package_versions`
+  for published versions, migration 0012). A package id belongs to the workspace that made it;
+  versions are immutable and published only when their Test Set passes; an Owner shares a
+  version with the server; installing copies the version's files into the workspace's folder.
+  Nothing in a package runs when it is installed or imported.
+- **Flows pin versions.** The spec names the exact version, so installing a newer one changes
+  nothing; the inspector offers "Update to …" with a diff of the form, and older versions stay
+  installed for the flows that use them (removing one a flow uses is refused).
+
 ## 6. The web app
 
 - **React 19 + TypeScript + Vite**, **React Flow (xyflow) 12** for the canvas, **Tailwind 4**
@@ -687,3 +715,4 @@ changing the pins, running `uv run pytest -m js` (every template's Test Set as L
 | OCR for scanned PDFs | Not supported; such PDFs fail with a message saying so | OCR needs a heavy system dependency (Tesseract) or a paid API. |
 | Agent = graph of its own | The agent is built and invoked inside the step's node (a subgraph at run time) | One node per canvas box keeps the trace, glow, errors and token counts 1:1 with the canvas, and the agent still checkpoints and pauses with the flow. |
 | Test Sets judge agents | Test Sets check tools called, not called and call counts, and can script the model's turns | Deterministic, key-free tests of a flow's logic. LLM-as-judge and trajectory checks are Phase 5. |
+| Custom steps: a step type (handler, form, code template) packaged as a Python package with an entry point, installed from a registry or git (roadmap 6.2) | A package of data (manifest, form, `run(data, settings)` in Python and optionally JavaScript, a Test Set), used by one `custom` step type; the registry is in the database, installs are files next to the flows, `.easystep` files move them between servers | A Python entry point would run arbitrary code in the server process at install and import time, and would need a restart and a pip install per server. A data package runs only like a Code step, in the sandbox, can be reviewed before it is installed, and works on every server and in exports with no install step. A new step *type* (its own code generation, exits, tools) still goes through CONTRIBUTING's checklist. |

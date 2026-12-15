@@ -130,7 +130,7 @@ Entra) needs your accounts for a final check.
 | # | Milestone | What it delivers | Size |
 |---|---|---|---|
 | 6.1 | **LangGraph.js export** | A second code generator emitting TypeScript for `@langchain/langgraph`. It shares the analysis and checks. Steps that have no JS equivalent are flagged with a check before export (e.g. Python Code steps). | L |
-| 6.2 | **Custom step registry** | Package a step type (handler, form, code template, icon, docs, tests) as a Python package with an entry point. Install it from a registry or from git. Versioned, with a compatibility check against the spec version. | L |
+| 6.2 | **Custom step registry** | Package a step type (handler, form, code template, icon, docs, tests) as a Python package with an entry point. Install it from a registry or from git. Versioned, with a compatibility check against the spec version. *Built as data packages (a form, Python and JavaScript code, a Test Set) that compile like Code steps, with a registry in the database shared across workspaces and `.easystep` files ([custom-steps.md](custom-steps.md); why: ARCHITECTURE §10).* | L |
 | 6.3 | **Import** | Import flows from LangGraph code (common shapes), and from other builders' exports (e.g. Langflow and Flowise JSON) where they map cleanly. Unsupported parts become notes on the canvas. | M |
 | 6.4 | **Real-time collaboration** | Several people edit one flow at once: Yjs over WebSocket, presence and cursors, comments on steps, conflict-free merges with the undo history. | L |
 | 6.5 | **Prompt optimisation** | Use a Test Set to suggest better Instructions (few-shot examples, wording). Each suggestion is shown as a diff with its Test Run score; never applied silently. | M |

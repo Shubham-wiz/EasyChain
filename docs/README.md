@@ -28,6 +28,7 @@ Start with the [project README](../README.md). This page lists every document.
 | [patterns.md](patterns.md) | Agent team patterns: supervisor, handoffs and plan-and-execute, made of ordinary steps |
 | [copilot.md](copilot.md) | The describe-it copilot: describe a flow or a change, review it on the canvas, keep the changes you want |
 | [skills.md](skills.md) | Skills: the Skills library, the SKILL.md format, using skills in Deep Agents and Helpers |
+| [custom-steps.md](custom-steps.md) | Custom steps: a step of your own (its form, code and tests) as a versioned package; testing, publishing, sharing across workspaces, installing, `.easystep` files, `easychain steps`, the API |
 | [sandbox.md](sandbox.md) | The Code step sandbox: what code can't do, what it needs, settings, Docker Compose |
 | [steps/](steps) | One page per step type (below) |
 
@@ -44,6 +45,7 @@ Start with the [project README](../README.md). This page lists every document.
 | Web request | [http_request.md](steps/http_request.md) | Memory | [memory.md](steps/memory.md) |
 | Code | [code.md](steps/code.md) | Database query | [sql_query.md](steps/sql_query.md) |
 | Decision | [decision.md](steps/decision.md) | MCP tool | [mcp_tool.md](steps/mcp_tool.md) |
+| Custom step | [custom.md](steps/custom.md) ([making one](custom-steps.md)) | | |
 
 ## Building Easy Chain
 

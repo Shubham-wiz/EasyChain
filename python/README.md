@@ -36,6 +36,7 @@ on :5173.
 | `easychain run FLOW -i key=value [--stand-in]` | Run a flow and print the result. Ask a Human and tool approvals are answered in the terminal. |
 | `easychain test TESTS.yaml [--stand-in] [--var k=v] [--target js] [--model P:M]` | Run a Test Set against its flow; `--target js` runs its LangGraph.js export in Node.js 22+; `--model` runs every AI step with one model, e.g. a local one ([docs/testing.md](../docs/testing.md)). |
 | `easychain optimise FLOW --step ID [--tests FILE] [--candidates N] [--model …]` | Suggest better instructions for a step from its Test Set, scored and ranked, with diffs. Changes nothing ([docs/optimise.md](../docs/optimise.md)). |
+| `easychain steps new\|test\|pack\|publish\|install\|list …` | Custom steps: make a package folder, run its tests (`--target js` too), pack a `.easystep` file, publish it on a server, install one from a server or a file, list them ([docs/custom-steps.md](../docs/custom-steps.md#the-command-line)). |
 | `easychain schema [-o FILE]` | Print the flow spec JSON Schema. |
 | `easychain templates` | List the starter templates. |
 | `easychain dev [--port N]` | Start the app: API, web app and a worker in one process. |
@@ -66,6 +67,8 @@ src/easychain/
   export.py      the export zip / folder
   testsets.py    Test Sets: run cases, apply checks
   skills.py      the Skills library (Agent Skills folders in <workspace>/skills/, and built-in ones)
+  custom_steps/  custom step packages: the package format, the installed steps (<workspace>/steps/),
+                 running a package's tests, and `easychain steps`
   copilot.py     the describe-it copilot: a flow from words, checked, as separate changes
   optimise.py    better instructions for a step from its Test Set: held-out cases, suggestions, scores
   providers.py   the 14 model providers, their models, prices and keys; embedding models
@@ -169,6 +172,7 @@ per call (gVisor when Docker has it); the loader swaps each Code step's function
 | `secrets.py` | The encrypted local secrets vault. |
 | `knowledge_api.py`, `integrations_api.py` | Knowledge Bases (documents are queued as `ingest` jobs that workers read); MCP servers and OpenAPI import. |
 | `import_api.py` | Importing flows from other tools: preview a file, or import it into the request's workspace. |
+| `steps_api.py`, `step_registry.py` | Custom steps: the workspace's packages, testing and publishing them, the server-wide registry (sharing), installing, `.easystep` files. |
 | `cron.py`, `mail.py`, `notify.py` | Schedules, the email trigger, and notifications (webhook, Slack, email). |
 
 The API at a glance (all under `/api`):
@@ -180,6 +184,7 @@ The API at a glance (all under `/api`):
 | Import | `POST /import/preview`, `POST /import` (JSON text or a `file` upload), `GET /import/formats` — see [docs/import.md](../docs/import.md) |
 | Copilot | `POST /copilot` (a proposal: summary, changes, test cases), `GET/PUT /settings/copilot` (its model), `POST /flows/{id}/tests` (add cases to the flow's Test Set) — see [docs/copilot.md](../docs/copilot.md) |
 | Skills | `GET /skills`, `GET/PUT/DELETE /skills/{name}` — see [docs/skills.md](../docs/skills.md) |
+| Custom steps | `GET/POST /custom-steps`, `GET /custom-steps/registry`, `GET/PUT/DELETE /custom-steps/{id}`, `POST /custom-steps/{id}/test`, `/publish`, `/versions/{v}/share`, `/versions/{v}/install`, `GET /custom-steps/{id}/versions/{v}`, `…/file`, `GET /custom-steps/{id}/diff`, `POST /custom-steps/import/preview`, `/import` — see [docs/custom-steps.md](../docs/custom-steps.md#the-api) |
 | Runs | `GET/POST /runs`, `GET /runs/{id}`, `/runs/{id}/events` (SSE, `Last-Event-ID`), `/runs/{id}/ws`, `POST /runs/{id}/resume`, `/continue`, `/fork`, `/cancel`, `GET /runs/{id}/savepoints`, `GET /threads` |
 | People | `GET /inbox`, `GET /inbox/{id}`, `POST /inbox/{id}/answer` |
 | Triggers | `GET/POST /triggers`, `PATCH/DELETE /triggers/{id}`, `POST /hooks/{id}`, `POST /hooks/{id}/upload` |

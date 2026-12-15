@@ -99,6 +99,15 @@ fields a step sets from the Python). It may be `async`, and may `import` Node's 
 stays plain JavaScript. Without it the export stops with a check that says so, with an example
 to start from.
 
+## Custom steps
+
+A [custom step](custom-steps.md) uses its package's `step.js`: the export writes it once into
+`src/code/custom-<id>-<version>.js` (with a `.d.ts` beside it), and each step that uses the
+package imports `run` from there and calls it with its own settings. A package without
+`step.js` stops the export with a check that says so; add it and publish a new version, or
+export as Python. `easychain steps test FOLDER --target js` runs the package's tests against
+its JavaScript.
+
 ## What stops a JavaScript export
 
 These checks run before a LangGraph.js export (and show in the Export dialog and in
@@ -108,6 +117,7 @@ These checks run before a LangGraph.js export (and show in the Export dialog and
 |---|---|
 | A Code step has no JavaScript | Easy Chain can't translate Python to JavaScript; write the function (above) |
 | The JavaScript has no `run(data)` | The step calls `run` |
+| A custom step's package has no `step.js`, or it has no `run(data, settings)` | The step calls the package's `run` |
 | Sub-flow and MCP tool steps; tools from MCP servers | Not in the LangGraph.js export yet (export as Python) |
 | A model from a provider with no LangGraph.js package (OpenRouter) | `initChatModel` can't make it |
 | A Knowledge Base built with embeddings LangGraph.js can't make (only Keywords, OpenAI and Ollama can) | The search has to embed the question the same way |
