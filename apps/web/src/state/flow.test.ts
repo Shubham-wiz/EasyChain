@@ -34,6 +34,8 @@ describe("flow store history", () => {
     const { apply, setSaveState } = useFlow.getState();
     setSaveState("saving");
     apply((s) => s);
-    expect(useFlow.temporal.getState().pastStates).toHaveLength(0);
+    apply((s) => ({ ...s }));
+    expect(useFlow.getState().canUndo).toBe(false);
+    expect(useFlow.getState().saveState).toBe("saving");
   });
 });

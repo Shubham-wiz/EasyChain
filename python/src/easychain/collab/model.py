@@ -164,8 +164,7 @@ def to_spec(doc: Doc) -> dict[str, Any]:
         "steps": dict(_ordered_values(r["positions"])),
         "notes": [_item(item, ("id", "text")) for _, item in _ordered_maps(r["notes"])],
     }
-    if "viewport" in r["flow"]:
-        canvas["viewport"] = _unJ(r["flow"]["viewport"])
+    canvas["viewport"] = _unJ(r["flow"]["viewport"]) if "viewport" in r["flow"] else None
     out["canvas"] = canvas
     return out
 

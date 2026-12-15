@@ -9,7 +9,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
-    proxy: { "/api": { target: api, changeOrigin: true } },
+    // ws: editing a flow together goes over a WebSocket (/api/flows/{id}/live).
+    proxy: { "/api": { target: api, changeOrigin: true, ws: true } },
   },
   build: {
     outDir: "dist",

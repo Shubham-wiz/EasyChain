@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../lib/api";
 import type { AuthStatus, FlowSpec, OptimisationDetail, OptimisationSummary, OptimiseScore, Role } from "../../lib/types";
 import { useAuth } from "../../state/auth";
-import { useFlow } from "../../state/flow";
+import { undo, useFlow } from "../../state/flow";
 import { useUi } from "../../state/ui";
 import { TooltipProvider } from "../ui";
 import { Optimise } from "./Optimise";
@@ -192,11 +192,11 @@ describe("improving instructions", () => {
     expect(within(dialog).getByText("Refunds take 5 to 7 days.")).toBeTruthy();
     expect(within(dialog).getByText("Held out")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Apply suggestion 2" }));
-    await waitFor(() => expect(mocked.applySuggestion).toHaveBeenCalledWith("o1", 2));
+    await waitFor(() => expect(mocked.applySuggestion).toHaveBeenCalledWith("o1", 2, null));
     await waitFor(() => expect(useFlow.getState().spec?.steps[1].settings.user).toBe(NEW_USER));
     expect(await screen.findByText("Applied suggestion 2 to “Ask”. Undo puts the old text back.")).toBeTruthy();
     expect(useFlow.getState().saveState).toBe("unsaved");
-    useFlow.temporal.getState().undo();
+    undo();
     expect(useFlow.getState().spec?.steps[1].settings.user).toBe("{question}");
   });
 

@@ -387,7 +387,7 @@ class Session:
     can_edit: bool
     can_comment: bool
     queue: asyncio.Queue[str | None] = field(default_factory=asyncio.Queue)
-    presence: dict[str, Any] = field(default_factory=dict)
+    presence: dict[str, Any] = field(default_factory=lambda: {"selected": [], "pointer": None})
     gone: bool = False
 
     def put(self, text: str) -> None:
