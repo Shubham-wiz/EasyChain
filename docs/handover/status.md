@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-10-24 (Phase 5 is done and reported: it meets its "Done when". Work is paused for the owner's review of the [Phase 5 report](../phases/phase-5.md); Phase 6 starts when its questions are answered)._
+_Last updated: 2026-12-15 (Phase 6 is in progress; the owner answered the Phase 5 report's questions, decisions 6.1–6.5)._
 
 ## In one paragraph
 
@@ -36,10 +36,11 @@ All phases are summarised in [report.md](../report.md). Every step is marked in 
    they are readable without admin rights:
    `curl -s https://api.github.com/repos/Shubham-wiz/EasyChain/check-runs/<job id>/annotations`
    (job ids: `…/actions/runs/<run id>/jobs`).
-3. **Phase 6** starts when the owner answers the
-   [Phase 5 report's questions](../phases/phase-5.md#questions-for-you); its plan and proposed
-   order are in the report and in [ROADMAP.md](../ROADMAP.md#phase-6-ecosystem). Record the
-   answers in [decisions.md](decisions.md) first.
+3. **Phase 6 is in progress** in the agreed order (decision 6.2): 6.6 Helm chart and
+   published images, 6.1 LangGraph.js export, 6.2 custom step registry, 6.3 Import, 6.5 prompt
+   optimisation, 6.4 real-time collaboration last. The README's build tracker shows each
+   milestone's state. **The owner's to do:** add the model keys as repository secrets
+   (decision 6.4).
 4. **One review item is left on purpose** ([review.md](review.md)): before a release, run the
    agent templates' Test Sets with a real model (`--real-model`). The address filter for
    server-side fetches is done (5.6f).
@@ -54,8 +55,8 @@ All phases are summarised in [report.md](../report.md). Every step is marked in 
 | 3. Agents and knowledge | Agent step + add-ons, MCP, OpenAPI import, structured output, Knowledge Base, memory, all providers | Done | [phase-3.md](../phases/phase-3.md) |
 | Review fixes | Windows support; the findings of the 2026-10-04 review | Done (two items scheduled elsewhere, see review.md) | [review.md](review.md) |
 | 4. Autopilot and teams | Deep Agents, Helpers, Skills, sandboxes, multi-agent patterns, describe-it copilot | Done | [phase-4.md](../phases/phase-4.md) |
-| 5. Platform | Test Sets and Checks, Test Runs, CI gate, dashboards, tracing, model gateway, Publish, environments, roles, SSO, audit, workspaces | Done (waiting for review) | [phase-5.md](../phases/phase-5.md) |
-| 6. Ecosystem | LangGraph.js export, custom module registry, import, collaboration, prompt optimisation, Helm | Not started | |
+| 5. Platform | Test Sets and Checks, Test Runs, CI gate, dashboards, tracing, model gateway, Publish, environments, roles, SSO, audit, workspaces | Done | [phase-5.md](../phases/phase-5.md) |
+| 6. Ecosystem | LangGraph.js export, custom step registry, import, collaboration, prompt optimisation, Helm | **In progress** | plan in [ROADMAP.md](../ROADMAP.md#phase-6-ecosystem) |
 
 `git log --oneline` lists every commit.
 
@@ -112,7 +113,8 @@ real-model workflow is started by hand and needs API keys as repository secrets.
    step, tool call and model call) and LangSmith with the workspace's key
    ([dashboard.md](../dashboard.md), [tracing.md](../tracing.md), decision 5.21).
 9. ~~**The Phase 5 report**~~ (done): [phase-5.md](../phases/phase-5.md).
-10. **Next: the owner's review** of the Phase 5 report, then Phase 6.
+10. ~~**The owner's review**~~ (done): the recommended answers (decisions 6.1–6.5).
+11. **Now: Phase 6.**
 
 ## GitHub
 

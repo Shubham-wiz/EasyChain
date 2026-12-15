@@ -80,18 +80,17 @@ phases:
     plan: docs/ROADMAP.md#phase-5-platform
   - id: 6
     name: Ecosystem
-    state: not_started
+    state: in_progress
+    done_when: "LangGraph.js export passes the templates' Test Sets; a registry step installs into another workspace and runs; two people edit one flow at once; the Helm chart deploys to kind and passes the smoke test"
+    order: [6.6, 6.1, 6.2, 6.3, 6.5, 6.4]
 
 decisions: docs/handover/decisions.md
 roadmap: docs/ROADMAP.md
 docs_index: docs/README.md
-waiting_for_review: true   # the Phase 5 report; Phase 6 starts when its questions are answered
-open_questions:   # docs/phases/phase-5.md#questions-for-you (recommendations in the report)
-  - "Phase 6 Done when: the four proposed criteria?"
-  - "Phase 6 order: Helm and published images first, then LangGraph.js export, registry, import, prompt optimisation, collaboration last?"
-  - "Release images: GitHub Container Registry on version tags?"
-  - "Real-model check: add OPENAI_API_KEY (and ANTHROPIC_API_KEY) as repository secrets with a spending limit?"
-  - "How long to keep model-call records: a year by default, rolled up per day after?"
+waiting_for_review: false
+open_questions: []
+owner_to_do:
+  - "Add OPENAI_API_KEY (and ANTHROPIC_API_KEY if used) as repository secrets, with a $5 spending limit on the key (decision 6.4)"
 
 tests:
   measured_at: 2026-10-24, end of Phase 5

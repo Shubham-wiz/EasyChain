@@ -354,14 +354,14 @@ updated in the same commit as the work (decision 5.6). Each phase's report has t
 
 - [x] ✅ The four "Done when" checks (decision 5.1), the Phase 5 report ([phase-5.md](docs/phases/phase-5.md)), the handover update; waiting for the owner's review
 
-### Phase 6: Ecosystem ⬜ ([plan](docs/ROADMAP.md#phase-6-ecosystem))
+### Phase 6: Ecosystem 🚧 ([plan](docs/ROADMAP.md#phase-6-ecosystem), decisions 6.1–6.5)
 
 - [ ] ⬜ 6.1 LangGraph.js export
 - [ ] ⬜ 6.2 Custom step registry
 - [ ] ⬜ 6.3 Import (LangGraph code, other builders)
 - [ ] ⬜ 6.4 Real-time collaboration
 - [ ] ⬜ 6.5 Prompt optimisation from Test Sets
-- [ ] ⬜ 6.6 Helm chart
+- [ ] 🚧 6.6 Helm chart and published images (ghcr.io, on version tags)
 
 ### Fix later
 

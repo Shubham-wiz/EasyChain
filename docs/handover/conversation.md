@@ -119,3 +119,15 @@ templates. The [Phase 4 report](../phases/phase-4.md) ends with questions about 
 These led to [report.md](../report.md) (and its PDF), the owner's answers to the Phase 4
 report's questions (decisions 5.1–5.5, the recommended options), the README's build tracker
 (decision 5.6), and the start of Phase 5.
+
+---
+
+**9. After the Phase 5 report:**
+
+> continue everything
+
+> docker is on aswell
+
+Read as accepting the Phase 5 report's recommended answers (decisions 6.1–6.5) and starting
+Phase 6 in the proposed order. Adding the API keys as repository secrets (decision 6.4) is the
+owner's to do.

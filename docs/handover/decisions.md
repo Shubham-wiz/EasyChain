@@ -14,6 +14,16 @@ asked again.
 | R.2 | Branch | Work happens on `main`. The first branch, `claude/tender-fermat-4kj4k6`, was replaced by `main` when the history was rewritten for R.1 (it was not actually deleted then; see R.3). | owner: "yes" to renaming it to `main` |
 | R.1 | AI attribution in git | No `Co-Authored-By: Claude…`, session links or "generated with" lines in commit messages or pull request descriptions. Commits are authored as `Easy Chain Dev <19shubhamdwivedi@gmail.com>`. The existing history was rewritten to remove the trailers. | owner: "remove from git that it's made by claude" |
 
+## Phase 6 (answers to the Phase 5 report's questions)
+
+| # | Question | Decision | Who |
+|---|---|---|---|
+| 6.1 | Phase 6 "Done when" | The four proposed criteria: the exported **LangGraph.js** project passes the same Test Set as the Python export for every template; a **custom step** published to the registry installs into another workspace and runs; **two people edit the same flow at once** without losing changes; the **Helm chart** deploys to a local kind cluster and passes the smoke test | owner: "continue everything" to the recommended answers |
+| 6.2 | Order | **6.6 Helm chart and published images first**, then 6.1 LangGraph.js export, 6.2 the custom step registry, 6.3 Import, 6.5 prompt optimisation, and **6.4 real-time collaboration last** (it changes how the editor saves) | owner: same |
+| 6.3 | Published images | **GitHub Container Registry** (`ghcr.io/shubham-wiz/easychain`), built by CI on each version tag (closes F37) | owner: same |
+| 6.4 | Real-model check before a release | The owner adds `OPENAI_API_KEY` (and `ANTHROPIC_API_KEY` if used) as **repository secrets**, with a **$5 spending limit** on the key, so the manual real-model workflow runs once before the next release. Only the owner can do this (GitHub → Settings → Secrets and variables → Actions). | owner: same; **owner's to do** |
+| 6.5 | Keeping model-call records | **A year by default, as a setting**; older rows are rolled up into **daily totals** that the dashboard reads (closes F40 and F44) | owner: same |
+
 ## Phase 5 (answers to the Phase 4 report's questions)
 
 | # | Question | Decision | Who |
