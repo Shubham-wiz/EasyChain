@@ -654,7 +654,8 @@ async def test_a_0009_database_is_upgraded_with_its_data(url: str):
             )
         with engine.begin() as conn:
             ran = migrations.upgrade(conn)
-            assert [m.split()[0] for m in ran] == ["0010"]
+            # 0010 runs first (the migrations after it don't touch these tables).
+            assert [m.split()[0] for m in ran][:1] == ["0010"]
             names = set(sa.inspect(conn).get_table_names())
             assert {"run_totals", "run_error_totals", "call_totals", "rollup_marks"} <= names
             row = conn.execute(sa.text("SELECT rolled_up, duration_ms FROM runs")).one()
