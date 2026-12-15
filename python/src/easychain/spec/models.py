@@ -259,6 +259,12 @@ DEFAULT_CODE = '''def run(data):
 
 class CodeSettings(_Model):
     code: str = DEFAULT_CODE
+    code_js: str = Field(
+        default="",
+        description="The same code in JavaScript, for the LangGraph.js export: "
+        "function run(data) { … } returning the fields to set. Empty: the step can only be "
+        "exported as Python.",
+    )
     writes: list[Ident] = Field(
         default_factory=list,
         description="Fields this code sets. Empty means: worked out from the returned dict.",

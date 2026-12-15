@@ -4,8 +4,10 @@ easychain new my-flow --template summarise-url
 easychain validate my-flow.flow.yaml
 easychain run my-flow.flow.yaml --input url=https://example.com
 easychain export my-flow.flow.yaml -o out/
+easychain export my-flow.flow.yaml --target js -o out-js/
 easychain import graph.py -o my-flow.flow.yaml
 easychain test summarise-url.tests.yaml --var base_url=http://localhost:8765
+easychain test support-bot.tests.yaml --target js
 easychain dev
 easychain worker --database-url postgresql://…
 """
@@ -115,6 +117,11 @@ def cmd_validate(args: argparse.Namespace) -> int:
 
     an = FlowAnalysis(spec, resolve=file_resolver(args.file), flow_id=_flow_id(args.file))
     issues = validate(spec, analysis=an)
+    if args.target == "js":
+        from .compiler.ts import js_issues
+
+        # What only the LangGraph.js export has a problem with, on top of the usual checks.
+        issues += js_issues(spec, an)
     for issue in issues:
         print(issue)
     errors = sum(1 for i in issues if i.level == "error")
@@ -126,7 +133,16 @@ def cmd_validate(args: argparse.Namespace) -> int:
 def cmd_compile(args: argparse.Namespace) -> int:
     spec = _load(args.file)
     try:
-        compiled = compile_flow(spec, resolve=file_resolver(args.file), flow_id=_flow_id(args.file))
+        if args.target == "js":
+            from .compiler.ts import compile_flow_ts
+
+            compiled: Any = compile_flow_ts(
+                spec, resolve=file_resolver(args.file), flow_id=_flow_id(args.file)
+            )
+        else:
+            compiled = compile_flow(
+                spec, resolve=file_resolver(args.file), flow_id=_flow_id(args.file)
+            )
     except CompileError as exc:
         _err(str(exc))
         return 1
@@ -143,18 +159,21 @@ def cmd_export(args: argparse.Namespace) -> int:
     from .export import export_to_dir, export_zip
 
     spec = _load(args.file)
+    resolve, flow_id = file_resolver(args.file), _flow_id(args.file)
     try:
         if args.zip:
             out = Path(args.output or f"{module_name(spec.name)}.zip")
-            out.write_bytes(export_zip(spec, file_resolver(args.file), _flow_id(args.file)))
+            out.write_bytes(export_zip(spec, resolve, flow_id, target=args.target))
             print(f"Wrote {out}")
         else:
             out_dir = Path(args.output or module_name(spec.name))
-            for path in export_to_dir(spec, out_dir, file_resolver(args.file), _flow_id(args.file)):
+            for path in export_to_dir(spec, out_dir, resolve, flow_id, target=args.target):
                 print(f"Wrote {path}")
     except CompileError as exc:
         _err(str(exc))
         return 1
+    if args.target == "js" and not args.zip:
+        print(f"Next: cd {out_dir} && npm install && npm start")
     return 0
 
 
@@ -791,10 +810,30 @@ def cmd_test(args: argparse.Namespace) -> int:
     from .testsets import run_test_set
 
     variables = dict(v.split("=", 1) for v in args.var or [])
-    with _models(args):
-        results = _platform.run(
-            run_test_set(args.file, variables, stand_in=_stand_in(args), sandbox=_sandbox(args))
-        )
+    if args.model and args.target == "js":
+        _err("--model works with the Python export only for now; leave out --target js.")
+        return 2
+    try:
+        with _models(args):
+            results = _platform.run(
+                run_test_set(
+                    args.file,
+                    variables,
+                    stand_in=_stand_in(args),
+                    sandbox=_sandbox(args),
+                    target=args.target,
+                )
+            )
+    except CompileError as exc:
+        _err(str(exc))
+        return 1
+    except RuntimeError as exc:
+        from .js import JsSetupError
+
+        if not isinstance(exc, JsSetupError):
+            raise
+        _err(str(exc))
+        return 2
     passed = sum(r.passed for r in results)
     for r in results:
         print(f"{'✓' if r.passed else '✗'} {r.name}")
@@ -989,17 +1028,35 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("validate", help="check a flow for problems")
     p.add_argument("file")
+    p.add_argument(
+        "--target",
+        choices=["python", "js"],
+        default="python",
+        help="python (the default), or js to also check what the LangGraph.js export can't do",
+    )
     p.set_defaults(func=cmd_validate)
 
     p = sub.add_parser("compile", help="print the LangGraph code for a flow")
     p.add_argument("file")
     p.add_argument("-o", "--output")
+    p.add_argument(
+        "--target",
+        choices=["python", "js"],
+        default="python",
+        help="python (LangGraph, the default) or js (LangGraph.js, TypeScript)",
+    )
     p.set_defaults(func=cmd_compile)
 
     p = sub.add_parser("export", help="export a flow as a standalone LangGraph project")
     p.add_argument("file")
     p.add_argument("-o", "--output")
     p.add_argument("--zip", action="store_true")
+    p.add_argument(
+        "--target",
+        choices=["python", "js"],
+        default="python",
+        help="python (LangGraph, the default) or js (a LangGraph.js project in TypeScript)",
+    )
     p.set_defaults(func=cmd_export)
 
     p = sub.add_parser(
@@ -1037,6 +1094,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("test", help="run a Test Set file against its flow")
     p.add_argument("file")
     p.add_argument("--var", action="append", metavar="NAME=VALUE")
+    p.add_argument(
+        "--target",
+        choices=["python", "js"],
+        default="python",
+        help="run the flow as python (the default) or as its LangGraph.js export (js, needs Node.js 22+)",
+    )
     which = p.add_mutually_exclusive_group()
     which.add_argument(
         "--stand-in", action="store_true", help="use the stand-in AI (and the cases' scripts)"

@@ -53,6 +53,17 @@ steps:
               "baggage": "one cabin bag up to 8 kg; checked bags cost extra",
               "visas": "check the embassy of the country you visit",
           }}
+    code_js: |
+      function run(data) {
+        // Return the agency's general travel rules.
+        return {
+          rules: {
+            "opening hours": "9:00 to 18:00, Monday to Saturday",
+            baggage: "one cabin bag up to 8 kg; checked bags cost extra",
+            visas: "check the embassy of the country you visit",
+          },
+        };
+      }
 - id: flights
   type: agent
   name: Flights desk
@@ -80,6 +91,23 @@ steps:
           asked = str(data["destination"]).lower()
           found = [f for city, flights in FLIGHTS.items() if city in asked for f in flights]
           return {"flights": found or "No flights found to that city."}
+    code_js: |
+      const FLIGHTS = {
+        rome: [
+          { flight: "EZ101", leaves: "08:10", price: 89 },
+          { flight: "EZ145", leaves: "17:40", price: 64 },
+        ],
+        paris: [{ flight: "AF220", leaves: "07:05", price: 112 }],
+      };
+
+      function run(data) {
+        // Return the flights to the destination (a city named anywhere in it).
+        const asked = String(data.destination).toLowerCase();
+        const found = Object.entries(FLIGHTS)
+          .filter(([city]) => asked.includes(city))
+          .flatMap(([, flights]) => flights);
+        return { flights: found.length ? found : "No flights found to that city." };
+      }
 - id: hotels
   type: agent
   name: Hotels desk
@@ -107,6 +135,23 @@ steps:
           asked = str(data["city"]).lower()
           found = [h for name, hotels in HOTELS.items() if name in asked for h in hotels]
           return {"hotels": found or "No hotels found in that city."}
+    code_js: |
+      const HOTELS = {
+        rome: [
+          { hotel: "Albergo Sole", "per night": 95 },
+          { hotel: "Roma Central", "per night": 140 },
+        ],
+        paris: [{ hotel: "Hotel du Nord", "per night": 120 }],
+      };
+
+      function run(data) {
+        // Return the hotels in the city (named anywhere in it).
+        const asked = String(data.city).toLowerCase();
+        const found = Object.entries(HOTELS)
+          .filter(([name]) => asked.includes(name))
+          .flatMap(([, hotels]) => hotels);
+        return { hotels: found.length ? found : "No hotels found in that city." };
+      }
 - id: hand_off
   type: decision
   name: Hand over?

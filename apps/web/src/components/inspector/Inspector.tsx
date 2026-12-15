@@ -287,7 +287,7 @@ function StepPanel({ stepId }: { stepId: string }) {
         </TabsContent>
         <TabsContent value="code" className="min-h-0 flex-1 overflow-y-auto p-4">
           <p className="mb-2 text-xs text-muted">The LangGraph code this step compiles to. It updates as you edit.</p>
-          {compiled?.snippets[stepId] ? (
+          {compiled?.snippets?.[stepId] ? (
             <CodeView value={compiled.snippets[stepId]} readOnly height={360} label={`Code for ${step.name}`} />
           ) : step.type === "input" || step.type === "output" ? (
             <p className="text-xs text-faint">

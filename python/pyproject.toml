@@ -92,6 +92,9 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-q"
+markers = [
+  "js: runs a flow's LangGraph.js export in Node.js (needs Node.js 22+; skipped without it)",
+]
 
 [tool.coverage.run]
 source = ["easychain"]

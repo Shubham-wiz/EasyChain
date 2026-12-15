@@ -18,6 +18,7 @@ import json
 import re
 import threading
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -143,7 +144,15 @@ def _to_messages(raw: list[dict[str, Any]]) -> list[Any]:
     return out
 
 
+# The model name that asks for the stand-in AI itself: its replies keep the stand-in's label,
+# and structured replies go the way they do in Easy Chain (a tool the stand-in must call), so a
+# flow run elsewhere (the LangGraph.js export) gets exactly the answers a Python run gets.
+STAND_IN_MODEL = "stand-in"
+
+
 def _relabel(text: str, model: str) -> str:
+    if model == STAND_IN_MODEL:
+        return text
     return text.replace("[Stand-in AI: add an API key for real answers]", f"[fake {model}]")
 
 
@@ -151,12 +160,49 @@ def fake_reply(raw_messages: list[dict[str, Any]], model: str) -> str:
     return _relabel(stand_in_reply(_to_messages(raw_messages)), model)
 
 
+def _plain_schema(schema: Any) -> Any:
+    """A JSON schema with ``"type": ["string", "null"]`` read as ``"type": "string"`` (zod
+    writes nullable fields that way; Pydantic writes anyOf, which the stand-in already reads)."""
+    if isinstance(schema, list):
+        return [_plain_schema(item) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    out = {key: _plain_schema(value) for key, value in schema.items()}
+    kind = out.get("type")
+    if isinstance(kind, list):
+        kinds = [k for k in kind if k != "null"]
+        out["type"] = kinds[0] if kinds else "null"
+    return out
+
+
+def stand_in_structured(body: dict[str, Any], messages: list[Any]) -> dict[str, Any]:
+    """A JSON-schema reply from the stand-in, made the way Easy Chain's stand-in makes a
+    structured reply: the schema is a tool it has to call (LangChain's with_structured_output
+    on a model without a native format), and the call's arguments are the reply."""
+    fmt = (body.get("response_format") or {}).get("json_schema") or {}
+    spec = {
+        "type": "function",
+        "function": {
+            "name": fmt.get("name") or "reply",
+            "description": fmt.get("description") or "",
+            "parameters": _plain_schema(fmt.get("schema") or {}),
+        },
+    }
+    reply = stand_in_turn(messages, [spec], "any", script)
+    args = reply.tool_calls[0]["args"] if reply.tool_calls else {}
+    return {"role": "assistant", "content": json.dumps(args)}
+
+
 def fake_message(body: dict[str, Any]) -> dict[str, Any]:
     """The assistant message for a chat completion request: text, tool calls or JSON."""
     model = body.get("model", "gpt-4o-mini")
     messages = _to_messages(body.get("messages", []))
     tools = body.get("tools") or None
+    if model == STAND_IN_MODEL and tools:
+        tools = [_plain_schema(tool) for tool in tools]
     fmt = body.get("response_format") or {}
+    if fmt.get("type") == "json_schema" and model == STAND_IN_MODEL:
+        return stand_in_structured(body, messages)
     if fmt.get("type") == "json_schema":
         # A scripted turn is the reply: {"answer": {...}} as it is, or text to fill the schema.
         scripted = script.next() if script else None
@@ -268,9 +314,12 @@ class _Handler(BaseHTTPRequestHandler):
         usage = {"prompt_tokens": prompt_tokens, "completion_tokens": len(reply) // 4 + 1}
         usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
         created = int(time.time())
+        # Each reply has its own id, as OpenAI's do: LangGraph's message lists replace a message
+        # that has the same id as one they hold, so a shared id would drop earlier replies.
+        reply_id = f"chatcmpl-{uuid.uuid4().hex[:24]}"
         if not body.get("stream"):
             payload = {
-                "id": "chatcmpl-fake",
+                "id": reply_id,
                 "object": "chat.completion",
                 "created": created,
                 "model": model,
@@ -289,7 +338,7 @@ class _Handler(BaseHTTPRequestHandler):
             delta: dict[str, Any], finish: str | None = None, extra: dict | None = None
         ) -> None:
             data = {
-                "id": "chatcmpl-fake",
+                "id": reply_id,
                 "object": "chat.completion.chunk",
                 "created": created,
                 "model": model,
@@ -364,9 +413,11 @@ class _Handler(BaseHTTPRequestHandler):
 class FakeOpenAI:
     """Run the fake server in a background thread: ``with FakeOpenAI() as fake: fake.url``."""
 
-    def __init__(self, port: int = 0):
+    def __init__(self, port: int = 0, *, reset: bool = True):
         self.server = ThreadingHTTPServer(("127.0.0.1", port), _Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        # Start with empty logs and no script (another server in this process shares them).
+        self.reset = reset
 
     @property
     def url(self) -> str:
@@ -377,10 +428,11 @@ class FakeOpenAI:
         return self.url + "/v1"
 
     def __enter__(self) -> FakeOpenAI:
-        requests_log.clear()
-        script.turns.clear()
-        effects["calls"].clear()
-        effects["applied"].clear()
+        if self.reset:
+            requests_log.clear()
+            script.turns.clear()
+            effects["calls"].clear()
+            effects["applied"].clear()
         self.thread.start()
         return self
 

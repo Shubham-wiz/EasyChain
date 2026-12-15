@@ -25,6 +25,12 @@ steps:
           """Count the words on the page."""
           words = data.get("page", "").split()
           return {"word_count": len(words)}
+    code_js: |
+      function run(data) {
+        // Count the words on the page.
+        const words = (data.page ?? "").split(/\s+/).filter(Boolean);
+        return { word_count: words.length };
+      }
 - id: is_long
   type: decision
   name: Is the page long?

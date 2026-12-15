@@ -497,8 +497,8 @@ def create_app(
             raise HTTPException(404, detail={"message": "That flow doesn't exist."}) from None
 
     @app.get("/api/flows/{flow_id}/export")
-    def export_saved(flow_id: str) -> Response:
-        return _export(_get(flow_id), flow_id)
+    def export_saved(flow_id: str, target: str = "python") -> Response:
+        return _export(_get(flow_id), flow_id, target)
 
     # ── checks, code, export ───────────────────────────────────────────────
 
@@ -679,9 +679,11 @@ def create_app(
 
     @app.post("/api/compile")
     def compile_endpoint(
-        spec: dict[str, Any] = Body(...), flow_id: str | None = None
+        spec: dict[str, Any] = Body(...), flow_id: str | None = None, target: str = "python"
     ) -> dict[str, Any]:
         parsed = _spec_or_422(spec)
+        if target == "js":
+            return _compile_js(parsed, flow_id)
         try:
             compiled = compile_flow(
                 parsed, allow_errors=True, resolve=resolve_flow, flow_id=flow_id
@@ -704,9 +706,46 @@ def create_app(
             "issues": [i.to_dict() for i in compiled.issues],
         }
 
-    def _export(spec: FlowSpec, flow_id: str | None = None) -> Response:
+    def _compile_js(spec: FlowSpec, flow_id: str | None) -> dict[str, Any]:
+        """The LangGraph.js export: its TypeScript, its files and npm packages, and the checks
+        (the usual ones and what only the JavaScript export can't do)."""
+        from ..compiler.ts import compile_flow_ts
+
         try:
-            data = export_zip(spec, resolve_flow, flow_id)
+            compiled = compile_flow_ts(
+                spec, allow_errors=True, resolve=resolve_flow, flow_id=flow_id
+            )
+        except Exception as exc:  # code can't be shown until the errors are fixed
+            from ..compiler.ts import js_issues
+
+            an = FlowAnalysis(spec, resolve=resolve_flow, flow_id=flow_id)
+            issues = validate(spec, analysis=an) + js_issues(spec, an)
+            return {
+                "source": None,
+                "files": {},
+                "requirements": [],
+                "issues": [i.to_dict() for i in issues],
+                "error": str(exc),
+                "target": "js",
+            }
+        return {
+            "source": compiled.source,
+            "module_name": compiled.module_name,
+            "files": compiled.files,
+            "requirements": [
+                f"{name}@{version}" for name, version in compiled.dependencies.items()
+            ],
+            "issues": [i.to_dict() for i in compiled.issues],
+            "target": "js",
+        }
+
+    def _export(spec: FlowSpec, flow_id: str | None = None, target: str = "python") -> Response:
+        if target not in ("python", "js"):
+            raise HTTPException(
+                422, detail={"message": f"Unknown export target “{target}”: use python or js."}
+            )
+        try:
+            data = export_zip(spec, resolve_flow, flow_id, target=target)
         except CompileError as exc:
             raise HTTPException(
                 422,
@@ -725,8 +764,10 @@ def create_app(
         )
 
     @app.post("/api/export")
-    def export(spec: dict[str, Any] = Body(...), flow_id: str | None = None) -> Response:
-        return _export(_spec_or_422(spec), flow_id)
+    def export(
+        spec: dict[str, Any] = Body(...), flow_id: str | None = None, target: str = "python"
+    ) -> Response:
+        return _export(_spec_or_422(spec), flow_id, target)
 
     # ── runs ────────────────────────────────────────────────────────────────
 

@@ -214,10 +214,15 @@ export interface CheckResult {
 export interface CompileResult {
   source: string | null;
   module_name?: string;
-  snippets: Record<string, string>;
+  /** Python: each step's code. (The LangGraph.js export doesn't show steps on their own.) */
+  snippets?: Record<string, string>;
+  /** Python: requirements.txt lines; LangGraph.js: npm packages as name@version. */
   requirements: string[];
   issues: Issue[];
   error?: string;
+  /** LangGraph.js: every file of the project by path (the flow, Code steps' JavaScript). */
+  files?: Record<string, string>;
+  target?: "python" | "js";
 }
 
 // ── runs ──────────────────────────────────────────────────────────────────

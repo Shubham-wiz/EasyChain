@@ -112,9 +112,13 @@ async def run_case(
     *,
     judge_model: str | None = None,
     options: dict[str, Any] | None = None,
+    runner: Any = None,
 ) -> CaseResult:
     """Run one case and apply its checks. ``options``: more RunOptions (MCP servers, the egress
-    policy, Sub-flows) for a run made by the server."""
+    policy, Sub-flows) for a run made by the server. ``runner``: what runs the flow, with
+    ``run_flow``'s arguments and result (the default; ``JsTarget.run`` runs the LangGraph.js
+    export instead)."""
+    run = runner or run_flow
     name = case.get("name") or "case"
     run_options = RunOptions(
         stand_in=stand_in,
@@ -133,14 +137,14 @@ async def run_case(
     final: dict[str, Any] = {}
     for turn in turns:
         run_options.action, run_options.resume = "start", None
-        final, more = await run_flow(spec, turn, run_options)
+        final, more = await run(spec, turn, run_options)
         events += more
         while final.get("status") == "paused" and final.get("reason") == "ask_human" and answers:
             waiting = final.get("interrupts") or []
             answer = answers.pop(0)
             resume = {waiting[0]["id"]: answer} if len(waiting) == 1 else answer
             run_options.action, run_options.resume = "resume", resume
-            final, more = await run_flow(spec, None, run_options)
+            final, more = await run(spec, None, run_options)
             events += more
     facts = RunFacts(final, events, turns[-1] if len(turns) == 1 else turns)
     expect = dict(case.get("expect") or {})
@@ -169,9 +173,11 @@ async def run_test_set(
     variables: dict[str, str] | None = None,
     stand_in: bool | None = None,
     sandbox: Any = None,
+    target: str = "python",
 ) -> list[CaseResult]:
     """Run every case. ``stand_in`` True or False overrides the file's ``stand_in:``; None (the
-    default) follows the file. ``sandbox`` is the Code step sandbox (None: EASYCHAIN_SANDBOX)."""
+    default) follows the file. ``sandbox`` is the Code step sandbox (None: EASYCHAIN_SANDBOX).
+    ``target`` "js" runs the flow's LangGraph.js export (in Node.js) instead of the Python."""
     from .templates.samples import ensure_samples
 
     ensure_samples()
@@ -189,10 +195,25 @@ async def run_test_set(
     if stand_in is None:
         stand_in = bool(data.get("stand_in"))
     model = data.get("judge_model")
+    if target == "js":
+        from .js import JsTarget
+
+        async with JsTarget(spec, stand_in=stand_in, flow_id=spec_id(path, data)) as js:
+            return [
+                await run_case(spec, case, stand_in, judge_model=model, runner=js.run)
+                for case in data.get("cases", [])
+            ]
+    if target != "python":
+        raise ValueError(f"Unknown target “{target}”: use python or js.")
     return [
         await run_case(spec, case, stand_in, sandbox, judge_model=model)
         for case in data.get("cases", [])
     ]
+
+
+def spec_id(path: Path, data: dict[str, Any]) -> str:
+    """The flow's id: its file name without .flow.yaml."""
+    return Path(str(data["flow"])).name.removesuffix(".flow.yaml") or path.stem
 
 
 # What a case may hold (anything else is a mistake worth saying).

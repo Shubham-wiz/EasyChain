@@ -40,6 +40,12 @@ steps:
 
       def run(data):
           return {"messages": [AIMessage("Let's stick to maths!")]}
+    code_js: |
+      import { AIMessage } from "langchain";
+
+      function run(data) {
+        return { messages: [new AIMessage("Let's stick to maths!")] };
+      }
 - id: output
   type: output
 connections:

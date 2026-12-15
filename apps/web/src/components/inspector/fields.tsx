@@ -709,6 +709,8 @@ export function renderControl(props: FieldProps): ReactNode {
       return <FlowPicker {...props} />;
     case "code":
       return <CodeView value={value ?? ""} onChange={onChange} height={260} label="Python code" />;
+    case "code_js":
+      return <CodeView value={value ?? ""} onChange={onChange} height={200} language="javascript" label="JavaScript code" />;
     case "schema":
       return <SchemaBuilder {...props} />;
     case "tools":

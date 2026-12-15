@@ -66,6 +66,11 @@ steps:
       def run(data):
           """Add the colleague's answer to the chat."""
           return {"messages": [{"role": "assistant", "content": data["human_answer"]}]}
+    code_js: |
+      function run(data) {
+        // Add the colleague's answer to the chat.
+        return { messages: [{ role: "assistant", content: data.human_answer }] };
+      }
     writes: [messages]
 - id: output
   type: output

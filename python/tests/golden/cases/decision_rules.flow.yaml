@@ -66,6 +66,10 @@ steps:
     code: |
       def run(data):
           return {"handled": True}
+    code_js: |
+      function run(data) {
+        return { handled: true };
+      }
 - id: output
   type: output
   settings:

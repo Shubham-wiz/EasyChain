@@ -63,6 +63,16 @@ steps:
       def run(data):
           """Return the customer's recent invoices and how often each was paid."""
           return {"invoices": INVOICES}
+    code_js: |
+      const INVOICES = [
+        { invoice: "1042", date: "2026-05-03", amount: 20.0, paid: 2 },
+        { invoice: "0977", date: "2026-04-03", amount: 20.0, paid: 1 },
+      ];
+
+      function run(data) {
+        // Return the customer's recent invoices and how often each was paid.
+        return { invoices: INVOICES };
+      }
 - id: technical
   type: agent
   name: Technical specialist
@@ -85,6 +95,11 @@ steps:
       def run(data):
           """Return the status of each part of the service."""
           return {"status": {"app": "working", "exports": "slow since 09:00", "sign-in": "working"}}
+    code_js: |
+      function run(data) {
+        // Return the status of each part of the service.
+        return { status: { app: "working", exports: "slow since 09:00", "sign-in": "working" } };
+      }
 - id: accounts
   type: agent
   name: Accounts specialist
@@ -107,6 +122,11 @@ steps:
       def run(data):
           """Send a password reset link (a stand-in: nothing is sent)."""
           return {"sent": "A reset link was emailed to the customer's address."}
+    code_js: |
+      function run(data) {
+        // Send a password reset link (a stand-in: nothing is sent).
+        return { sent: "A reset link was emailed to the customer's address." };
+      }
 - id: write_reply
   type: instructions
   name: Write the reply

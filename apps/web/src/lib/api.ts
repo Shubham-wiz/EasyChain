@@ -89,6 +89,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const json = (body: unknown) => ({ body: JSON.stringify(body) });
 const flowParam = (flowId?: string | null) => (flowId ? `?flow_id=${encodeURIComponent(flowId)}` : "");
 
+/** What a flow is exported as: LangGraph Python, or a LangGraph.js (TypeScript) project. */
+export type ExportTarget = "python" | "js";
+
+/** Add `target=js` to a query string (Python is the default, so it is left out). */
+export const withTarget = (query: string, target: ExportTarget) =>
+  target === "python" ? query : `${query}${query ? "&" : "?"}target=${target}`;
+
 export interface RunOptionsBody {
   flow_id?: string;
   spec?: FlowSpec;
@@ -158,8 +165,8 @@ export const api = {
   flowYaml: (id: string) => request<string>(`/api/flows/${id}/yaml`),
   check: (spec: FlowSpec, flowId?: string | null) =>
     request<CheckResult>(`/api/check${flowParam(flowId)}`, { method: "POST", ...json(spec) }),
-  compile: (spec: FlowSpec, flowId?: string | null) =>
-    request<CompileResult>(`/api/compile${flowParam(flowId)}`, { method: "POST", ...json(spec) }),
+  compile: (spec: FlowSpec, flowId?: string | null, target: ExportTarget = "python") =>
+    request<CompileResult>(`/api/compile${withTarget(flowParam(flowId), target)}`, { method: "POST", ...json(spec) }),
   runs: (flowId: string, opts: { thread?: string; status?: string } = {}) => {
     const params = new URLSearchParams({ flow_id: flowId });
     if (opts.thread) params.set("thread_id", opts.thread);
@@ -302,8 +309,8 @@ export const api = {
   openApiSteps: (body: { source: string; operations: string[]; server?: string; auth_header?: string; auth_secret?: string; taken?: string[] }) =>
     request<{ steps: Step[]; data: DataField[] }>("/api/openapi/steps", { method: "POST", ...json(body) }),
 
-  async exportZip(spec: FlowSpec, flowId?: string | null): Promise<Blob> {
-    const res = await fetch(`/api/export${flowParam(flowId)}`, { method: "POST", headers: { "Content-Type": "application/json", ...workspaceHeader() }, ...json(spec) });
+  async exportZip(spec: FlowSpec, flowId?: string | null, target: ExportTarget = "python"): Promise<Blob> {
+    const res = await fetch(`/api/export${withTarget(flowParam(flowId), target)}`, { method: "POST", headers: { "Content-Type": "application/json", ...workspaceHeader() }, ...json(spec) });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       throw new ApiError(res.status, body.message ?? "Export failed");

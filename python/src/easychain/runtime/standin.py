@@ -376,8 +376,10 @@ DEEP_TOOLS = {
     "execute",
 }
 # How deepagents lists skills in the system prompt, and Helpers in the task tool.
+# (deepagents for Python writes "->", the JavaScript one "→".)
 _SKILL = re.compile(
-    r"^- \*\*([a-z0-9-]+)\*\*: (.+)\n(?:\s+-> Allowed tools: .*\n)?\s+-> Read `([^`]+)`", re.M
+    r"^- \*\*([a-z0-9-]+)\*\*: (.+)\n(?:\s+(?:->|→) Allowed tools: .*\n)?\s+(?:->|→) Read `([^`]+)`",
+    re.M,
 )
 _HELPER = re.compile(r"^- ([A-Za-z0-9_-]+): (.+)$", re.M)
 _FILE_PATH = re.compile(r"(?<![\w./])(/[\w-]+(?:/[\w-]+)*\.(?:md|txt|csv|json|html))\b")

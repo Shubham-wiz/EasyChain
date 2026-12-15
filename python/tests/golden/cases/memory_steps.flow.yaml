@@ -44,6 +44,11 @@ steps:
       def run(data):
           """Remember what the user asked last."""
           return {"last_request": data["messages"][-2].text}
+    code_js: |
+      function run(data) {
+        // Remember what the user asked last.
+        return { last_request: data.messages.at(-2).text };
+      }
 - id: output
   type: output
 connections:

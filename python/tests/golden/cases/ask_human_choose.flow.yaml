@@ -20,12 +20,20 @@ steps:
       code: |
         def run(data):
             return {"reply": "Hi! " + data["draft"]}
+      code_js: |
+        function run(data) {
+          return { reply: "Hi! " + data.draft };
+        }
   - id: formal
     type: code
     settings:
       code: |
         def run(data):
             return {"reply": "Dear customer, " + data["draft"]}
+      code_js: |
+        function run(data) {
+          return { reply: "Dear customer, " + data.draft };
+        }
   - id: note
     type: ask_human
     settings:

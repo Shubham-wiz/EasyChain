@@ -42,6 +42,11 @@ steps:
       def run(data):
           """Send the reply (here it is only recorded; connect a Web request to really send it)."""
           return {"sent": True, "sent_reply": data["draft"]}
+    code_js: |
+      function run(data) {
+        // Send the reply (here it is only recorded; connect a Web request to really send it).
+        return { sent: true, sent_reply: data.draft };
+      }
     side_effect: true
 - id: output
   type: output

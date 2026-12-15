@@ -14,6 +14,11 @@ steps:
         def run(data):
             t = data["text"].strip()
             return {"tidied": t.upper() if data.get("style") == "upper" else t.lower()}
+      code_js: |
+        function run(data) {
+          const t = data.text.trim();
+          return { tidied: data.style === "upper" ? t.toUpperCase() : t.toLowerCase() };
+        }
   - id: finish
     type: output
     settings:

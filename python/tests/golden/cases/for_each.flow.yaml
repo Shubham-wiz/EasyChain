@@ -21,6 +21,10 @@ steps:
       code: |
         def run(data):
             return {"loud": data["topic"].upper()}
+      code_js: |
+        function run(data) {
+          return { loud: data.topic.toUpperCase() };
+        }
   - id: finish
     type: output
     settings:

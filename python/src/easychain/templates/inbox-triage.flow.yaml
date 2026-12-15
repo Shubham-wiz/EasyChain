@@ -103,6 +103,17 @@ steps:
           """Find the customer who has this email address."""
           found = CUSTOMERS.get(data["sender"].strip().lower())
           return {"customer": found or "No customer has this address."}
+    code_js: |
+      const CUSTOMERS = {
+        "maria@example.com": { name: "Maria", plan: "member", orders: ["5521", "5310"], open_tickets: 0 },
+        "sam@example.com": { name: "Sam", plan: "guest", orders: ["4410"], open_tickets: 1 },
+      };
+
+      function run(data) {
+        // Find the customer who has this email address.
+        const found = CUSTOMERS[data.sender.trim().toLowerCase()];
+        return { customer: found ?? "No customer has this address." };
+      }
 - id: drafter
   type: agent
   name: Draft a reply
@@ -149,6 +160,14 @@ steps:
           """Open a ticket (a stand-in: it is only numbered; connect your helpdesk's API here)."""
           number = 1000 + zlib.crc32(data["title"].encode()) % 9000
           return {"ticket": f"T-{number}", "title": data["title"], "priority": data["priority"]}
+    code_js: |
+      import { crc32 } from "node:zlib";
+
+      function run(data) {
+        // Open a ticket (a stand-in: it is only numbered; connect your helpdesk's API here).
+        const number = 1000 + (crc32(data.title) % 9000);
+        return { ticket: `T-${number}`, title: data.title, priority: data.priority };
+      }
     side_effect: true
 - id: urgent
   type: decision

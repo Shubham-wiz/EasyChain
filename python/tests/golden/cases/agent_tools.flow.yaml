@@ -73,6 +73,14 @@ steps:
           left, op, right = data["expression"].split()
           a, b = float(left), float(right)
           return {"result": {"+": a + b, "-": a - b, "*": a * b, "/": a / b}[op]}
+    code_js: |
+      function run(data) {
+        // Return the result of a simple sum.
+        const [left, op, right] = data.expression.split(/\s+/);
+        const a = Number(left);
+        const b = Number(right);
+        return { result: { "+": a + b, "-": a - b, "*": a * b, "/": a / b }[op] };
+      }
 - id: output
   type: output
   settings:

@@ -75,6 +75,21 @@ steps:
           if not found:
               found = [text for (kind, city), text in PRICES.items() if city in asked]
           return {"prices": " ".join(found) or "No prices found for that."}
+    code_js: |
+      const PRICES = [
+        ["flight", "rome", "A flight to Rome costs 89 euros."],
+        ["flight", "paris", "A flight to Paris costs 112 euros."],
+        ["hotel", "rome", "A hotel in Rome costs 95 euros a night."],
+        ["hotel", "paris", "A hotel in Paris costs 120 euros a night."],
+      ];
+
+      function run(data) {
+        // Return the prices that match what was asked.
+        const asked = String(data.query).toLowerCase();
+        let found = PRICES.filter(([kind, city]) => asked.includes(kind) && asked.includes(city));
+        if (!found.length) found = PRICES.filter(([, city]) => asked.includes(city));
+        return { prices: found.map(([, , text]) => text).join(" ") || "No prices found for that." };
+      }
 - id: write_prompt
   type: instructions
   name: Write it up

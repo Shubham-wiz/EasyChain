@@ -63,6 +63,11 @@ steps:
       def run(data):
           """Return search results for a query."""
           return {"results": [f"https://example.com/{data['query'].replace(' ', '-')}"]}
+    code_js: |
+      function run(data) {
+        // Return search results for a query.
+        return { results: [`https://example.com/${data.query.replaceAll(" ", "-")}`] };
+      }
 - id: output
   type: output
   settings:

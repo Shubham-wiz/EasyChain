@@ -421,6 +421,17 @@ class CodeHandler(StepHandler):
             advanced=True,
         ),
         FormField(
+            key="code_js",
+            label="JavaScript (for the LangGraph.js export)",
+            kind="code_js",
+            help="The same code in JavaScript: function run(data) { … } returning the fields to "
+            "set, like the Python. Easy Chain runs the Python; the LangGraph.js export uses "
+            "this. Leave it empty if you only export Python.",
+            example='function run(data) {\n  return { word_count: (data.answer ?? "").split(/\\s+/).length };\n}',
+            advanced=True,
+            technical="LangGraph.js export",
+        ),
+        FormField(
             key="requirements",
             label="Packages",
             kind="string_list",

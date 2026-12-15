@@ -1,4 +1,5 @@
-"""Export a flow as a standalone LangGraph project (no Easy Chain needed to run it)."""
+"""Export a flow as a standalone project (no Easy Chain needed to run it): LangGraph Python,
+or LangGraph.js (TypeScript) with ``target="js"``."""
 
 from __future__ import annotations
 
@@ -163,11 +164,129 @@ graph with the LangGraph API and Studio.
     }
 
 
-def export_zip(
+# What a flow can be exported as.
+TARGETS = ("python", "js")
+
+
+def export_project(
+    spec: FlowSpec,
+    resolve: Resolver | None = None,
+    flow_id: str | None = None,
+    target: str = "python",
+) -> dict[str, str]:
+    """The exported project's files by path: Python (LangGraph) or ``js`` (LangGraph.js)."""
+    if target == "js":
+        return export_files_js(spec, resolve, flow_id)
+    if target != "python":
+        raise ValueError(f"Unknown export target “{target}”: use python or js.")
+    return export_files(spec, resolve, flow_id)
+
+
+def export_files_js(
     spec: FlowSpec, resolve: Resolver | None = None, flow_id: str | None = None
+) -> dict[str, str]:
+    """A LangGraph.js project (TypeScript): the flow module, Code steps' JavaScript,
+    package.json with pinned versions, tsconfig.json, langgraph.json and a README."""
+    from .compiler.ts import compile_flow_ts, package_json, tsconfig_json
+
+    compiled = compile_flow_ts(spec, resolve=resolve, flow_id=flow_id)
+    mod = compiled.module_name
+    env = env_example([spec])
+    example = compiled.example_input
+    if compiled.chat or not example:
+        bash_hint = powershell_hint = "npm start"
+        run_note = "`npm start` starts a chat in the terminal." if compiled.chat else ""
+    else:
+        inputs = json.dumps(example, ensure_ascii=False)
+        bash_hint = f"npm run build && node dist/{mod}.js {shlex.quote(inputs)}"
+        powershell_hint = (
+            f"npm run build; node dist/{mod}.js --% {subprocess.list2cmdline([inputs])}"
+        )
+        run_note = (
+            "`npm start` on its own runs the example inputs; give your own as JSON. In\n"
+            "PowerShell, keep the `--%`: it passes the JSON to Node as it is written."
+        )
+    use = json.dumps(example or {"messages": [{"role": "user", "content": "Hello"}]})
+    code_note = (
+        "- `src/code/`: the Code steps' JavaScript (Easy Chain runs their Python; this runs\n"
+        "  the JavaScript you gave each one)\n"
+        if any(path.startswith("src/code/") for path in compiled.files)
+        else ""
+    )
+    readme = f"""# {spec.name}
+
+{spec.description or "A flow built with Easy Chain."}
+
+This folder was exported from Easy Chain. It is plain LangChain.js + LangGraph.js code
+(TypeScript): nothing from Easy Chain is needed to run it. It needs Node.js 22 or newer.
+
+## Run it
+
+In bash (Linux, macOS, or Git Bash on Windows):
+
+```bash
+npm install
+cp .env.example .env   # then fill in your keys, and export them (or use direnv)
+{bash_hint}
+```
+
+In PowerShell (Windows):
+
+```powershell
+npm install
+Copy-Item .env.example .env   # then fill in your keys, and set them ($env:NAME = "...")
+{powershell_hint}
+```
+
+{run_note}
+
+## Use it from TypeScript
+
+```ts
+import {{ graph }} from "./src/{mod}.js";
+
+const result = await graph.invoke({use});
+```
+
+## Serve it with LangGraph
+
+`langgraph.json` is included, so `npx @langchain/langgraph-cli dev` serves the graph with
+the LangGraph API and Studio.
+
+## Files
+
+- `src/{mod}.ts`: the flow as LangGraph.js code
+{code_note}- `{mod}.flow.yaml`: the Easy Chain flow spec, to open it on the canvas again
+- `package.json`: pinned dependencies (`npm run typecheck` checks the types)
+"""
+    langgraph_json = {
+        "node_version": "22",
+        "dependencies": ["."],
+        "graphs": {mod: f"./src/{mod}.ts:graph"},
+        "env": ".env",
+    }
+    return {
+        **compiled.files,
+        "package.json": package_json(compiled),
+        "tsconfig.json": tsconfig_json(),
+        "langgraph.json": json.dumps(langgraph_json, indent=2) + "\n",
+        ".env.example": env,
+        ".gitignore": "node_modules/\ndist/\n.env\n",
+        "README.md": readme.replace("\n\n\n", "\n\n"),
+        f"{mod}.flow.yaml": dumps_spec(spec),
+    }
+
+
+def export_zip(
+    spec: FlowSpec,
+    resolve: Resolver | None = None,
+    flow_id: str | None = None,
+    target: str = "python",
 ) -> bytes:
-    files = export_files(spec, resolve, flow_id)
-    folder = next(name for name in files if name.endswith(".py"))[:-3]
+    from .compiler import module_name
+
+    files = export_project(spec, resolve, flow_id, target)
+    folder = module_name(spec.name)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for name, content in files.items():
@@ -180,12 +299,14 @@ def export_to_dir(
     directory: str | Path,
     resolve: Resolver | None = None,
     flow_id: str | None = None,
+    target: str = "python",
 ) -> list[Path]:
     out = Path(directory)
     out.mkdir(parents=True, exist_ok=True)
     written = []
-    for name, content in export_files(spec, resolve, flow_id).items():
+    for name, content in export_project(spec, resolve, flow_id, target).items():
         path = out / name
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8", newline="\n")
         written.append(path)
     return written

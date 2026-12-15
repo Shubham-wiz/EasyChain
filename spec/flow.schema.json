@@ -663,6 +663,12 @@
           "title": "Code",
           "type": "string"
         },
+        "code_js": {
+          "default": "",
+          "description": "The same code in JavaScript, for the LangGraph.js export: function run(data) { \u2026 } returning the fields to set. Empty: the step can only be exported as Python.",
+          "title": "Code Js",
+          "type": "string"
+        },
         "writes": {
           "description": "Fields this code sets. Empty means: worked out from the returned dict.",
           "items": {
