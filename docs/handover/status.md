@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-15 (Phase 6 in progress: 6.6, 6.1, 6.3, 6.5, 6.2 and model-call retention are done; 6.4 real-time collaboration is last)._
+_Last updated: 2026-12-15 (Phase 6 in progress: 6.6, 6.1, 6.3, 6.5, 6.2 and model-call retention are done; 6.4 real-time collaboration is on the branch `wip/6.4-collaboration`, not yet tested or merged; the Phase 6 report is a draft)._
 
 ## In one paragraph
 
@@ -21,7 +21,11 @@ workspaces and an audit log; Test Sets with every kind of check, kept Test Runs 
 and the `easychain eval` CI gate; environments and Publish (an API endpoint, a chat page and a
 widget, with access keys and rate limits); the model gateway (budgets, caching, fallbacks,
 spending); and the Dashboard with OpenTelemetry and LangSmith tracing. Its report is
-[phase-5.md](../phases/phase-5.md); **work is paused for the owner's review** of it.
+[phase-5.md](../phases/phase-5.md).
+
+**Phase 6 (Ecosystem)** is nearly done: the Helm chart and published images, the LangGraph.js
+export, Import, prompt optimisation, the custom step registry and model-call retention are on
+`main` with CI green. Real-time collaboration (6.4) is the last milestone; see "Pick up here".
 
 All phases are summarised in [report.md](../report.md). Every step is marked in the README's
 [build tracker](../../README.md#build-tracker), with known issues under *Fix later*
@@ -36,11 +40,28 @@ All phases are summarised in [report.md](../report.md). Every step is marked in 
    they are readable without admin rights:
    `curl -s https://api.github.com/repos/Shubham-wiz/EasyChain/check-runs/<job id>/annotations`
    (job ids: `…/actions/runs/<run id>/jobs`).
-3. **Phase 6 is in progress** in the agreed order (decision 6.2): 6.6 Helm chart and
-   published images, 6.1 LangGraph.js export, 6.2 custom step registry, 6.3 Import, 6.5 prompt
-   optimisation, 6.4 real-time collaboration last. The README's build tracker shows each
-   milestone's state. **The owner's to do:** add the model keys as repository secrets
-   (decision 6.4).
+3. **Phase 6: only 6.4 real-time collaboration is left.** Everything else is on `main`
+   (the README's build tracker shows each milestone). **6.4 is on the branch
+   `wip/6.4-collaboration`** (3 commits on top of `main`: server side with `pycrdt` and
+   migration 0013, editor side with Yjs, presence and comments, then docs). It has **not been
+   reviewed or fully tested yet**. To carry on:
+   1. `git fetch origin && git checkout -b collab origin/wip/6.4-collaboration`, then
+      `pnpm run setup` (it adds `pycrdt` and `yjs`).
+   2. Run the full checks: `pnpm lint`, `cd python && uv run pytest -q` (about 12 min),
+      `pnpm --filter @easychain/web test`, and `pnpm e2e`. Fix what fails, and check the
+      "Done when" #3 journey: two browser contexts editing one flow at once
+      ([collaboration.md](../collaboration.md) describes the design).
+   3. Merge it into `main` (`git checkout main && git merge --ff-only collab`, or rebase it
+      onto `main` first if `main` moved), push, and watch CI.
+   4. Record it: decision 6.13 in [decisions.md](decisions.md), the 6.4 line in the README's
+      build tracker and its Fix later rows, this page and [state.yaml](state.yaml).
+   5. Finish the **Phase 6 report** ([phase-6.md](../phases/phase-6.md), a draft): fill in the
+      places marked `<!-- 6.4 … -->` and the final test counts, change its status line, then
+      **stop for the owner's review**.
+   6. Delete the branch afterwards: `git push origin --delete wip/6.4-collaboration`.
+
+   **The owner's to do:** for the real-model check, install Ollama with a tool-calling model
+   (`ollama pull qwen2.5:7b`) or add the model keys as repository secrets (decision 6.4).
 4. **One review item is left on purpose** ([review.md](review.md)): before a release, run the
    agent templates' Test Sets with a real model (`--real-model`, or `--model` for a local one).
    With a local Gemma 3n, every template without agents passes; the agent templates need a
@@ -128,7 +149,8 @@ real-model workflow is started by hand and needs API keys as repository secrets.
       held-out cases and applied only by a click ([optimise.md](../optimise.md)).
     - ~~6.2 Custom step registry~~ (done, decision 6.12): a step made in one workspace installs
       into another and runs ("Done when" #2) ([custom-steps.md](../custom-steps.md)).
-    - 6.4 Real-time collaboration: next and last ("Done when" #3).
+    - 6.4 Real-time collaboration: on the branch `wip/6.4-collaboration`, not yet tested or
+      merged ("Done when" #3); see "Pick up here".
 
 ## GitHub
 

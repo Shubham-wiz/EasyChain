@@ -366,7 +366,7 @@ updated in the same commit as the work (decision 5.6). Each phase's report has t
 - [x] ⚠️ 6.1 LangGraph.js export (`--target js`: one TypeScript module with pinned npm packages; Code steps carry a JavaScript version; all 13 templates pass their Test Sets in Node.js, on Linux and Windows in CI) (F58–F64) ([docs](docs/export-js.md))
 - [x] ⚠️ 6.2 Custom step registry (package a step's form, code and tests; publish, share with other workspaces, review and install; flows pin a version; `.easystep` files move between servers; `easychain steps`) (F71–F76) ([docs](docs/custom-steps.md))
 - [x] ⚠️ 6.3 Import (LangGraph Python, with Easy Chain's own exports coming back exactly; Langflow and Flowise JSON; nothing in a file runs) from Home, the API or `easychain import` (F52–F57) ([docs](docs/import.md))
-- [ ] ⬜ 6.4 Real-time collaboration
+- [ ] 🚧 6.4 Real-time collaboration (on the branch `wip/6.4-collaboration`, not yet tested or merged; see [status](docs/handover/status.md#pick-up-here))
 - [x] ⚠️ 6.5 Prompt optimisation from Test Sets (Improve these instructions: rewrites scored on held-out cases, shown as diffs with their Test Run, applied only by the person's click; `easychain optimise`) (F65–F70) ([docs](docs/optimise.md))
 - [x] ⚠️ 6.6 Helm chart (`deploy/helm/easychain`: API, scalable workers, Postgres or your own, ingress, kept secrets) tested on kind in CI, and published images and chart on ghcr.io for each version tag (F45, F46, F47) ([docs](docs/kubernetes.md))
 

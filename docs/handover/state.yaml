@@ -90,7 +90,8 @@ phases:
       "6.3 Import": done   # importers/, server/import_api.py, easychain import, ImportFlowDialog, tests/test_import*.py, tests/fixtures/import, e2e/import.spec.ts, docs/import.md, decision 6.9
       "6.5 Prompt optimisation": done   # optimise.py, migration 0011 (optimisations), worker optimise job, server/optimise_api.py, easychain optimise, components/tests/Optimise.tsx, tests/test_optimise.py, e2e/optimise.spec.ts, docs/optimise.md, decision 6.11
       "6.2 Custom step registry": done   # custom_steps/ (package, library, testing, cli), steps/custom.py, compiler/ts/steps/custom.py, migration 0012, server/step_registry.py + steps_api.py, CustomSteps.tsx, tests/test_custom_steps*.py, golden custom_steps, e2e/custom-steps.spec.ts, docs/custom-steps.md, decision 6.12
-      "6.4 Real-time collaboration": not_started
+      "6.4 Real-time collaboration": in_progress   # branch wip/6.4-collaboration (pycrdt, yjs, migration 0013, server/rooms.py, collab_api.py, state/live.ts, docs/collaboration.md); not reviewed or fully tested yet
+    report: "docs/phases/phase-6.md (draft: fill the <!-- 6.4 --> places after 6.4 is merged)"
     done_when_status:
       "1 LangGraph.js export passes the templates' Test Sets": met   # all 13 templates, CI langgraphjs job (Linux and Windows)
       "2 a registry step installs into another workspace and runs": met   # test_custom_steps_api (SQLite and Postgres), e2e/custom-steps.spec.ts
