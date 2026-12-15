@@ -1008,9 +1008,14 @@ async def test_two_server_processes_on_postgres_share_a_room(pg_base: str | None
             async with httpx.AsyncClient(base_url=one) as http:
                 flow_id = await _new_flow(http)
             async with peers(Peer(one, flow_id), Peer(two, flow_id)) as (ann, bob):
+                ann_s = ann.welcome["session"]
+                # Bob, on the other server, learns Ann is here before she does anything
+                await bob.wait("presence", where=lambda m: m["s"] == ann_s)
                 await ann.send({"t": "presence", "selected": ["send"], "pointer": {"x": 1, "y": 2}})
-                seen = await bob.wait("presence", where=lambda m: m["s"] == ann.welcome["session"])
-                assert seen["selected"] == ["send"], "who is where crosses servers"
+                seen = await bob.wait(
+                    "presence", where=lambda m: m["s"] == ann_s and m["selected"] == ["send"]
+                )
+                assert seen["pointer"] == {"x": 1.0, "y": 2.0}, "who is where crosses servers"
 
                 def ann_change(s: dict[str, Any]) -> None:
                     _step(s, "review")["name"] = "From server one"
