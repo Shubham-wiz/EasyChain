@@ -1,6 +1,7 @@
 // Quality bar: the canvas stays responsive at 300+ steps, and pages pass automated
 // WCAG 2.2 AA checks (axe-core). Automated checks don't replace a manual audit.
 
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { inspect, step } from "./helpers";
@@ -112,6 +113,17 @@ test("home and editor have no serious accessibility violations", async ({ page }
   await page.getByRole("button", { name: "Toggle theme" }).click();
   expect(await axe(page)).toEqual([]);
   await page.getByRole("button", { name: "Toggle theme" }).click();
+});
+
+test("the Import a flow dialog has no serious accessibility violations", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("import-flow-open").click();
+  const dialog = page.getByRole("dialog", { name: "Import a flow" });
+  expect(await axe(page)).toEqual([]);
+  const fixture = join(process.cwd(), "..", "..", "python", "tests", "fixtures", "import", "flowise", "tool_agent.json");
+  await dialog.getByLabel("File to import").setInputFiles(fixture);
+  await expect(dialog.getByTestId("import-preview")).toBeVisible();
+  expect(await axe(page)).toEqual([]);
 });
 
 test("the Inbox, a waiting run and the Flow Data panel have no serious accessibility violations", async ({ page, request }) => {
