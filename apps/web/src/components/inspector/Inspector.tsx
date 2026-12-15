@@ -26,6 +26,7 @@ const GROUP_KINDS = new Set([
   "exits",
   "field_updates",
   "code",
+  "code_js",
   "schema",
   "tools",
   "helpers",
