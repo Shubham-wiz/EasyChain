@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import type { FlowSpec } from "../types";
 import fixture from "./fixture.json";
-import { applySpec, patchText, seedDoc, share, textChange, toSpec, TEXT_KEYS } from "./model";
+import { applySpec, mergeText, patchText, seedDoc, share, textChange, toSpec, TEXT_KEYS } from "./model";
 
 const unb64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 /** The server writes out "no viewport" as null; here it is left out. */
@@ -108,6 +108,14 @@ describe("the shared document of a flow", () => {
     patchText(text, null, "Ann first. " + base);
     patchText(text, base, base.replace("Line two.", "Line 2!"));
     expect(text.toString()).toBe("Ann first. Line one.\nLine 2!\nLine three.");
+  });
+
+  it("merges what was typed in a box with a change made to it meanwhile", () => {
+    expect(mergeText("Dear Sam, hello", "Dear Sam", "Dear Sam")).toBe("Dear Sam, hello");
+    expect(mergeText("Dear Sam", "Dear Sam", "Dear Sam!")).toBe("Dear Sam!");
+    expect(mergeText("Hi. Dear Sam", "Dear Sam", "Dear Sam, thanks")).toBe("Hi. Dear Sam, thanks");
+    // nothing to place it by: what was typed wins
+    expect(mergeText("xyz", "abc", "abd")).toBe("abd");
   });
 
   it("lists the same long-text settings as the server", () => {

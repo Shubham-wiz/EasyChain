@@ -78,6 +78,8 @@ const CONNECT_TIMEOUT = 5000;
 const MAX_BACKOFF = 10_000;
 // Pointer moves are sent at most this often.
 const POINTER_EVERY = 50;
+// A quiet connection says something this often, so proxies don't close it as idle.
+const PING_EVERY = 25_000;
 
 const b64 = (data: Uint8Array) => {
   let text = "";
@@ -122,6 +124,7 @@ class LiveSession {
   docOff: (() => void) | null = null;
   pointer: { x: number; y: number } | null = null;
   pointerTimer: ReturnType<typeof setTimeout> | null = null;
+  pingTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     readonly flowId: string,
@@ -141,6 +144,7 @@ class LiveSession {
         if (!this.joined && !this.stopped) this.fallBack();
       }, CONNECT_TIMEOUT),
     );
+    this.pingTimer = setInterval(() => this.send({ t: "ping" }), PING_EVERY);
   }
 
   stop() {
@@ -149,6 +153,7 @@ class LiveSession {
     for (const t of this.timers) clearTimeout(t);
     if (this.flushTimer) clearTimeout(this.flushTimer);
     if (this.pointerTimer) clearTimeout(this.pointerTimer);
+    if (this.pingTimer) clearInterval(this.pingTimer);
     for (const off of this.unsubscribe) off();
     this.docOff?.();
     const socket = this.socket;
@@ -314,6 +319,8 @@ class LiveSession {
         break;
       case "error":
         useLive.setState({ notice: String(m.message) });
+        // A change the room couldn't keep: connect again; the sync then sends what it lacks.
+        if (typeof m.n === "number") this.socket?.close();
         break;
     }
   }

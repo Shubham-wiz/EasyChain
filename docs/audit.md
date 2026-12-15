@@ -15,6 +15,7 @@ Every request that changes something and succeeds is recorded:
 | Kind | Recorded |
 |---|---|
 | Flows | made, saved, deleted, test cases added; instructions improved, stopped and a suggestion applied ([optimise.md](optimise.md)) |
+| Comments | added (or replied to), resolved or reopened, on which step; never their text ([collaboration.md](collaboration.md#comments)) |
 | Runs | started, stopped, answered, carried on, re-run from a Save Point |
 | Inbox | answered |
 | Triggers | added, changed, removed, and each run a webhook or upload started |
@@ -49,6 +50,12 @@ These are **never** recorded:
 **Saving a flow** is recorded at most once every 5 minutes per person and flow, because the
 editor saves as you type. Every saved version is kept in the flow's history (the *Versions*
 list).
+
+When people edit a flow together ([collaboration.md](collaboration.md)), the server writes the
+flow file from everyone's changes. A write is recorded as one `flow.save` entry whose details
+name everyone whose changes it contains (`people`). The same 5-minute limit applies per person:
+a write is recorded when at least one of its people hasn't been recorded for that flow in the
+last 5 minutes.
 
 Changes made with `easychain users` and `easychain keys` on the server are recorded as "the
 command line".

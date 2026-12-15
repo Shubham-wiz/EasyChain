@@ -100,6 +100,11 @@ externalDatabase:
 ingress:
   enabled: false
   className: ""
+  # Editing a flow together keeps a WebSocket open while the flow is open
+  # (docs/collaboration.md). ingress-nginx passes WebSockets; give them longer than its
+  # 60-second idle timeout:
+  #   nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+  #   nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
   annotations: {}
   host: easychain.example.com
   tls: []

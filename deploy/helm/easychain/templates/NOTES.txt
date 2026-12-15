@@ -2,6 +2,9 @@ Easy Chain {{ .Chart.AppVersion }} is installed as "{{ .Release.Name }}".
 
 {{- if .Values.ingress.enabled }}
 Open: {{ if .Values.ingress.tls }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}
+Editing a flow together uses a WebSocket (/api/flows/<id>/live): the ingress must pass
+WebSockets and keep them open (ingress-nginx: raise proxy-read-timeout and proxy-send-timeout
+with ingress.annotations; see docs/kubernetes.md). Without it, the editor saves the old way.
 {{- else }}
 Open it on this computer:
   kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "easychain.fullname" . }} 8000:{{ .Values.api.service.port }}

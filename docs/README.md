@@ -23,6 +23,7 @@ Start with the [project README](../README.md). This page lists every document.
 | [optimise.md](optimise.md) | Improving instructions: suggestions from the Test Set, held-out cases, scores and diffs, applying one, what it costs, the command line, the API |
 | [ci.md](ci.md) | Checking flows in CI: `easychain eval` and baselines, the GitHub Action, real models before a release, other CI systems |
 | [export-js.md](export-js.md) | Export as LangGraph.js (TypeScript): the project, how each step is written, Code steps' JavaScript, what stops a JavaScript export, testing it with `--target js`, the pinned versions |
+| [collaboration.md](collaboration.md) | Editing a flow together: who is here and where, merged edits, your own undo, comments on steps, how saving and a file changed on disk work, roles, offline, proxies and several servers, the API and WebSocket protocol |
 | [workspaces.md](workspaces.md) | Workspaces: what each keeps apart, the server's Owners, making and switching, people and keys in several, the API, Knowledge Bases and memory |
 | [knowledge.md](knowledge.md) | Knowledge Bases: adding documents, search modes, citations, storage, the API |
 | [patterns.md](patterns.md) | Agent team patterns: supervisor, handoffs and plan-and-execute, made of ordinary steps |

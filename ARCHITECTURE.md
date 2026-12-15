@@ -16,7 +16,7 @@ agents and tools in [docs/agents.md](docs/agents.md); Knowledge Bases in
 ```
 ┌──────────────────────── apps/web (React + TypeScript) ─────────────────────────┐
 │ Step library │ Canvas │ Inspector │ Run panel, Save Points │ Inbox │ Knowledge  │
-│        Zustand stores: flow (+ undo/redo), checks, run, ui, catalog            │
+│  Zustand stores: flow (a Yjs document, own undo), live, comments, checks, run  │
 └───────────────────────────────┬─────────────────────────────────────────────────┘
                                 │ REST · Server-Sent Events · WebSocket (/api/…)
 ┌───────────────────────────────▼──────────── python/src/easychain ──────────────┐
@@ -405,16 +405,49 @@ package and behaves as the package says.
 
 - **React 19 + TypeScript + Vite**, **React Flow (xyflow) 12** for the canvas, **Tailwind 4**
   with design tokens in `index.css` (light and dark themes, WCAG AA contrast), **Radix**
-  primitives in the shadcn/ui style, **Zustand** stores, **zundo** for undo and redo, **Monaco**
-  bundled locally (no CDN) and loaded lazily, and **dagre** for auto-layout.
-- **State.** `flow` holds the spec plus undo history (typing in one field merges into one undo
-  step). `check` holds issues, analysis and compiled snippets, refreshed in the background
+  primitives in the shadcn/ui style, **Zustand** stores, **Yjs** for the open flow (editing
+  together, and undo and redo), **Monaco** bundled locally (no CDN) and loaded lazily, and
+  **dagre** for auto-layout.
+- **State.** `flow` holds the spec, read from the flow's Yjs document, and its undo history: a
+  `Y.UndoManager` that tracks only this person's changes (typing in one field merges into one
+  undo step). `check` holds issues, analysis and compiled snippets, refreshed in the background
   (debounced) after every edit. `copilot` holds an open proposal, the changes kept, and the preview:
   the canvas and its step cards read the preview while it is open (`useShown`), with editing
   paused. `run` holds per-step run state built from events (including
   waiting steps, For Each progress, Sub-flow detail and Save Points), plus chat. `ui` holds the
   selection, Beginner/Pro mode, theme, dialogs and breakpoints (kept per flow in the browser).
   Flows autosave; every save records a flow version.
+- **Editing together** (Phase 6.4, `state/live.ts`, `lib/collab/model.ts`, `server/rooms.py`,
+  `collab/model.py`, [docs/collaboration.md](docs/collaboration.md)).
+  - **The document.** While a flow is open it is a Yjs document of maps and text, with no
+    arrays. There is a map per step, a map of its settings, and maps of Flow Data,
+    Connections, positions and notes, each keyed by id with a place number for the order.
+    Long text settings are `Y.Text`, so typing in the same box merges by character. Other
+    values are JSON leaves, so the last write wins, per value. Concurrent edits to different
+    steps or fields never touch the same key. A deleted step stays deleted even if someone
+    edited it meanwhile.
+  - **Two copies of the model.** The editor (`yjs`) and the server (`pycrdt`) use the same
+    layout. `fixture.json` holds documents the server's model wrote, and the tests on both
+    sides read it.
+  - **Edits.** `apply()` still takes `spec → spec`. The store writes the difference into the
+    document; others' changes are read back with structural sharing, so only what changed
+    redraws.
+  - **Undo.** Each change carries an origin: this tab's (`LOCAL`), others' (`REMOTE`), or a
+    server change made for this tab (`MINE`: an applied suggestion, matched by the
+    `X-EasyChain-Session` header). Undo tracks `LOCAL` and `MINE` only, so each person undoes
+    their own changes.
+  - **The connection.** `state/live.ts` joins the room over `/api/flows/{id}/live` with a small
+    JSON protocol (sync by state vector, updates, presence, save, ping). Changes made while
+    offline are queued and sent on reconnect; the sync sends whatever the room lacks.
+  - **Falling back.** If the socket never opens within 5 seconds, the editor saves the old way
+    (`PUT` with `{spec, base}`), and the server merges that as a three-way change. Once a tab
+    has joined, it never mixes in the old save, because two writers of the same text would
+    duplicate it.
+  - **Presence** (selected steps, pointer) and **comments** (REST, refetched when the room says
+    they changed) sit beside the document, not in it.
+  - **Inputs keep the caret.** `Input`, `Textarea` and the Monaco editor keep the caret where
+    it was when the text changes from outside. Boxes that save on leaving them (`useDraft`)
+    merge what was typed with the outside change.
 - **Sign-in and roles** (`state/auth.ts`). The app asks `GET /api/auth/status` first, and shows
   the first-account or sign-in page when it needs to. A 401 later (the session ran out) shows
   sign-in over the page, so nothing open is lost. `useCan(role)` and `useRoleNote` drive what
@@ -544,6 +577,24 @@ package and behaves as the package says.
   - `tests/test_audit.py` fails if a route that changes something is in neither `AUDITED` nor
     `NOT_AUDITED`.
   - The command line's account changes are recorded too.
+- **Editing together** (Phase 6.4, `server/rooms.py`, `collab_api.py`, migration 0013,
+  [docs/collaboration.md](docs/collaboration.md)).
+  - The flow's WebSocket (`/api/flows/{id}/live`) goes through `authorize` like every route:
+    any role in the flow's workspace may join, from a session cookie or a key. `HostGuard`
+    refuses a page on another site. The room belongs to the workspace in the request, so the
+    same id in another workspace is another room, and another workspace's flow is a 4404.
+  - The room checks the role again on every change: a Viewer's or Runner's update is refused
+    (`refused`), and their tab resyncs from the room.
+  - The flow file is written only from a document that passes the same checks as a save, so a
+    change that makes it invalid waits, with a `problem` sent to everyone.
+  - A file changed on disk that can't be read is never overwritten.
+  - Presence is cleaned: at most 50 selected step ids that look like step ids, and finite
+    pointer numbers. Comments need Runner or above, are at most 4,000 characters, and at most
+    2,000 per flow.
+  - A materialised save writes one `flow.save` audit entry naming every contributor, when at
+    least one of them is due under the 5-minute throttle. Its actor is the first one due. The
+    throttle marks live in `collab_rooms.audit_marks`, so they hold across servers. Comments are audited
+    (`comment.add`, `comment.resolve`), without their text.
 
 - **Secrets** are referenced by name (`{secret:NAME}`, provider `*_API_KEY`). Values are stored
   encrypted with Fernet in `~/.easychain/secrets.enc` (the key is in `secret.key` with mode 0600,
@@ -650,8 +701,9 @@ package and behaves as the package says.
 | `test_workspaces.py` | Each workspace keeps its own flows, runs, versions, conversations, Inbox, triggers (webhooks run in theirs), settings, skills, Knowledge Bases (runs can't search another's; the sample is shared, read-only), secrets (a run sees only its workspace's vault) and long-term memory; roles are per workspace, keys are bound to theirs, only server Owners change shared settings; the command line's `workspaces` and `--workspace` |
 | `test_listen.py` | On Postgres, a run's new events wake a follower in another process at once (median about 2 ms), a queued job wakes a waiting worker, and a listener whose connection is killed reconnects |
 | `test_knowledge_queue.py` | Knowledge Base documents wait for a worker and survive a restart; a worker with its own disk reads uploads from the database; a worker that dies mid-document is replaced without doubling chunks; a removed document leaves nothing; an unexpected problem shows on the document and isn't retried |
-| `apps/web/src/**/*.test.ts` | Editing helpers, undo grouping, SSE parsing, formatting, the copilot's changes and panel |
-| `apps/web/e2e/*.spec.ts` | Playwright: build → run → debug → export (and run the export), templates and chat, fixes, undo, copy/paste, Pro mode, settings, Ask a Human in the run panel and the Inbox, For Each, breakpoints and Save Points, stop and carry on, reload during a run, triggers, the Flow Data panel, Sub-flows, agent tools and live tool calls, tool approval, the reply format builder, Knowledge Bases, cited answers, MCP servers, API import, the copilot (propose, preview, apply as one undo step, discard), the Research assistant (Helpers on the canvas, the trace with nested Helper calls, the to-do list and files), the Skills library, Inbox triage (a supervisor and an Inbox pause), the sandbox settings, sign-in on a second server with it on (the first Owner with the code, adding a Runner, keys for scripts, signing out and in, signing in again over the page; a Viewer's view-only editor and Inbox, a Runner running a saved flow and answering it, an Editor's read-only server settings, the Audit log, a blocked Web request allowed by an Owner, single sign-on through a test identity provider), axe WCAG 2.2 AA scans, 300-step canvas |
+| `test_collab.py` | **Phase 6's "two people edit one flow at once"**, at the protocol level. **The model**: every template and golden flow survives a shared document unchanged; the long-text settings are exactly the catalog's text kinds and the editor's list; concurrent edits merge without losing or doubling anything; deleting a step wins and moves keep edits; text offsets count characters (emoji); an old copy's change is placed by the text around it and doesn't undo others' edits; the editor's copy of the model reads the same documents (`fixture.json`). **The server**: two people edit different steps and the same Message box at once, converge, and the file matches; a change that makes the flow invalid isn't written; offline edits merge on reconnect; a file changed on disk is merged into the open flow; a save from an editor that isn't live merges with the room; Optimise's Apply goes through the room and is undoable by who applied it; delete closes the room; Viewers and Runners see changes live but can't make them; one `flow.save` audit entry names the contributors, throttled; comments (add, reply, resolve, reopen, who may, limits, audit); another workspace (or another site's page) can't reach the flow; two server processes on Postgres share a room (`LISTEN`/`NOTIFY`) |
+| `apps/web/src/**/*.test.ts` | Editing helpers, undo grouping, SSE parsing, formatting, the copilot's changes and panel; the shared document (round trip, merges, emoji, the server's documents), per-person undo (others' changes and adopting the room's copy), drafts kept through others' changes |
+| `apps/web/e2e/*.spec.ts` | Playwright: build → run → debug → export (and run the export), templates and chat, fixes, undo, copy/paste, Pro mode, settings, Ask a Human in the run panel and the Inbox, For Each, breakpoints and Save Points, stop and carry on, reload during a run, triggers, the Flow Data panel, Sub-flows, agent tools and live tool calls, tool approval, the reply format builder, Knowledge Bases, cited answers, MCP servers, API import, the copilot (propose, preview, apply as one undo step, discard), the Research assistant (Helpers on the canvas, the trace with nested Helper calls, the to-do list and files), the Skills library, Inbox triage (a supervisor and an Inbox pause), the sandbox settings, sign-in on a second server with it on (the first Owner with the code, adding a Runner, keys for scripts, signing out and in, signing in again over the page; a Viewer's view-only editor and Inbox, a Runner running a saved flow and answering it, an Editor's read-only server settings, the Audit log, a blocked Web request allowed by an Owner, single sign-on through a test identity provider), editing together (two signed-in people see each other and their selections and pointers, edit different steps and the same Message box at once and end with the same flow and file, each undoes only their own change, comment and resolve, a Viewer watches live and can't change anything), axe WCAG 2.2 AA scans, 300-step canvas |
 | `test_standin_tools.py` | The stand-in AI calls tools, fills arguments and JSON schemas, cites sources, reads each web address a request names, and plays scripts |
 | `test_agent.py` | Agent tool calls and their events, approvals (approve, edit, reject) through the Inbox shape, structured answers, add-ons, limits, MCP tools |
 | `test_knowledge.py` | Every file format, chunk provenance, hybrid search and citations on SQLite and on Postgres with pgvector, the API, an agent searching with its own queries, documents cut off by a restart, exported code searching on its own |
@@ -679,6 +731,26 @@ extras) and locked in `uv.lock`. Exported
 `requirements.txt` files use the same pins. To upgrade: bump the pins, run `pnpm test`
 (golden + template Test Sets), review golden diffs, then ship.
 
+Editing together pins its CRDT libraries exactly too:
+
+- `pycrdt==0.14.13` (Python; abi3 wheels for Windows, macOS and Linux; it needs `anyio>=4.14`,
+  locked at 4.15.1);
+- `yjs` 13.6.33 (the web app, `apps/web/package.json`).
+
+The browser and the server read and write the same documents, so an upgrade on one side must
+keep the update format the other reads. Upgrade both together:
+
+1. Bump both pins.
+2. Run `uv run pytest tests/test_collab.py` and `pnpm --filter @easychain/web test`. Both read
+   `fixture.json`, documents the server's model wrote; write it again with
+   `EASYCHAIN_WRITE_FIXTURE=1` if the layout changed on purpose.
+3. Run `e2e/collab.spec.ts`.
+
+`pycrdt-websocket` (and `y-websocket` in the browser) are deliberately not used. They bring
+their own binary protocol, store and room model, and no way to share a room across processes;
+Easy Chain's rooms need its database (one ordered log per flow, `LISTEN`/`NOTIFY`), its roles
+and its file writes.
+
 The LangGraph.js export pins npm packages the same way in `compiler/ts/packages.py`
 (`@langchain/langgraph` 1.8.1, `@langchain/core` 1.5.5, `langchain` 1.6.12, `zod` 4.6.7,
 `deepagents` 1.17.3, the provider packages, and `typescript` 5.9.3 to build): upgrade them by
@@ -697,6 +769,9 @@ changing the pins, running `uv run pytest -m js` (every template's Test Set as L
 | (not in prompt) | Deep Agents have no `execute` tool | Running commands belongs in Code steps, which run in the sandbox. A deepagents sandbox backend on the same Docker sandbox can add it later. |
 | Cancel stops a run | Cancel stops the run at once and keeps its Save Points, but a Code step already running in a thread finishes in the background (its result is dropped) | Python can't kill a thread. Time limits on steps bound this. |
 | Show ARCHITECTURE.md, schema and plan before writing feature code; one phase at a time | Phases 0 and 1 were built in one go and reported together ([report](docs/phases/phase-0-1.md)); Phases 2 and 3 followed, each after its report ([Phase 2](docs/phases/phase-2.md), [Phase 3](docs/phases/phase-3.md)) | The request was "take this and build, do testing and all", and each phase's questions were answered with "whatever you think is right" or "continue". |
+| Several people edit one flow at once: Yjs over WebSocket | Yjs documents on both sides (`yjs` in the browser, `pycrdt` on the server), carried by Easy Chain's own small JSON protocol rather than the y-websocket protocol, with presence in its own messages rather than Yjs awareness | The room has to be one ordered log per flow in the database, shared by every API server through `LISTEN`/`NOTIFY`, and every message is role-checked. y-websocket's providers keep rooms in one process's memory. The protocol is a handful of messages (sync, update, presence, save), documented in [docs/collaboration.md](docs/collaboration.md#the-websocket-protocol). |
+| The flow spec is the source of truth | It still is: the room starts from the file and writes the file back (checked, versioned), and a file changed on disk is merged in. The database also keeps the room's change log | Keeping each change until the file has it means a restart loses nothing, several servers share a room, and someone offline can still merge. The log is compacted once more than 200 rows are saved. |
+| Comments on steps | Kept in the database (`flow_comments`), not in the flow file; Runners and above write them, Viewers read them | Comments are a conversation about a flow, not part of it: they shouldn't change the YAML, its versions or its git history. Runners are the people who run a flow and answer its Inbox, so they find what needs saying, without needing the right to change it. |
 | Decision = conditional edge | Decision = a node (no-op for rules; the classifier for AI mode) plus a conditional edge | Keeps one node per step, so the trace, glow and errors map 1:1 to canvas boxes, and AI classification tokens are attributed to the Decision. The routing itself is still a standard conditional edge. |
 | Models defined once | `init_chat_model(...)` is called inside each AI step function | A missing key then surfaces as that step's error rather than an import failure, and the runtime can swap in the gateway by replacing one module-level name. The overhead is negligible next to a model call. |
 | (not in prompt) | A clearly labelled **stand-in AI** | Lets people, templates ("Try it") and tests run any flow with no key. It answers from the prompt itself and never pretends to be a real model. |
