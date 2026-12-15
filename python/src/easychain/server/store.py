@@ -36,6 +36,18 @@ class FlowStore:
             raise FlowNotFound(flow_id)
         return self.workspace / f"{flow_id}.flow.yaml"
 
+    def path(self, flow_id: str) -> Path:
+        """Where the flow's file is (FlowNotFound for an id that can't be one)."""
+        return self._path(flow_id)
+
+    def write(self, flow_id: str, text: str) -> None:
+        """Replace the flow's file with ``text`` in one step (a reader never sees half of it)."""
+        path = self._path(flow_id)
+        with self._lock:
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(text, encoding="utf-8", newline="\n")
+            tmp.replace(path)
+
     def list(self) -> list[dict[str, Any]]:
         flows = []
         for path in sorted(

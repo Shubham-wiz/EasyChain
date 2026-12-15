@@ -60,6 +60,8 @@ AUDITED: dict[tuple[str, str], str] = {
     ("POST", "/api/flows/{flow_id}/test-runs"): "flow.test_run_kept",
     ("POST", "/api/test-runs/{run_id}/baseline"): "flow.baseline",
     ("POST", "/api/flows/{flow_id}/optimisations"): "flow.optimise",
+    ("POST", "/api/flows/{flow_id}/comments"): "comment.add",
+    ("POST", "/api/flows/{flow_id}/comments/{comment_id}/resolve"): "comment.resolve",
     ("POST", "/api/optimisations/{optimisation_id}/cancel"): "flow.optimise_stop",
     ("POST", "/api/optimisations/{optimisation_id}/apply"): "flow.optimise_apply",
     ("POST", "/api/flows/{flow_id}/publish"): "flow.publish",
@@ -171,6 +173,8 @@ LABELS: dict[str, str] = {
     "flow.unpublish": "stopped publishing flow",
     "flow.key_create": "made an access key for flow",
     "flow.key_revoke": "revoked an access key of flow",
+    "comment.add": "commented on flow",
+    "comment.resolve": "resolved or reopened a comment on flow",
     "trigger.create": "added a trigger to",
     "trigger.change": "changed trigger",
     "trigger.delete": "removed trigger",
@@ -210,6 +214,7 @@ LABELS: dict[str, str] = {
 
 KINDS = {
     "flow.": "Flows",
+    "comment.": "Comments",
     "run.": "Runs",
     "inbox.": "Inbox",
     "trigger.": "Triggers",

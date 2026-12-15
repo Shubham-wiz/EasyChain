@@ -47,6 +47,9 @@ dependencies = [
   # Tracing (Phase 5.7): spans sent over OTLP; the API is already locked through fastapi.
   "opentelemetry-sdk==1.45.0",
   "opentelemetry-exporter-otlp-proto-http==1.45.0",
+  # Real-time collaboration (Phase 6.4): the server's copy of each open flow, as a Yjs
+  # document (pycrdt binds the Rust port of Yjs; wheels for Windows, Linux and macOS).
+  "pycrdt==0.14.13",
 ]
 
 [project.scripts]

@@ -39,6 +39,8 @@ SCHEMA_LOCK = 0x45415359  # "EASY"
 # finished. server/listen.py wakes the other processes with them.
 EVENTS_CHANNEL = "easychain_events"
 JOBS_CHANNEL = "easychain_jobs"
+# Flows edited together (server/rooms.py): new changes, who is where, comments, saves.
+COLLAB_CHANNEL = "easychain_collab"
 
 # The tables, as the latest migration (server/migrations/versions) leaves them. A change here
 # needs a migration; tests/test_migrations.py checks that the two agree.
@@ -588,6 +590,73 @@ rollup_marks = sa.Table(
     metadata,
     sa.Column("name", sa.String(80), primary_key=True),
     sa.Column("at", sa.Float),
+)
+
+# ── real-time collaboration (Phase 6.4, migration 0013) ─────────────────────
+
+# A flow that people edit together (server/rooms.py, docs/collaboration.md): how far its file
+# has caught up with the edits, and the file as Easy Chain last wrote or read it (the base for
+# changes made to the file outside the app).
+collab_rooms = sa.Table(
+    "collab_rooms",
+    metadata,
+    sa.Column("workspace_id", sa.String(40), primary_key=True),
+    sa.Column("flow_id", sa.String(100), primary_key=True),
+    # the last edit (collab_updates.id) written to the flow file
+    sa.Column("saved_upto", sa.BigInteger, default=0),
+    sa.Column("saved_hash", sa.String(64), nullable=True),
+    sa.Column("saved_text", sa.Text, nullable=True),
+    # who was last recorded saving it, and when ({person: time}), so the audit log has one
+    # flow.save per person and flow every few minutes, not one per keystroke
+    sa.Column("audit_marks", sa.JSON, nullable=True),
+    sa.Column("created_at", sa.Float),
+    sa.Column("updated_at", sa.Float),
+)
+
+# Every change to a flow's shared document, in order (a Yjs update). Rows already in the file
+# are merged into one now and then.
+collab_updates = sa.Table(
+    "collab_updates",
+    metadata,
+    sa.Column(
+        "id",
+        sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    ),
+    sa.Column("workspace_id", sa.String(40)),
+    sa.Column("flow_id", sa.String(100)),
+    sa.Column("data", sa.LargeBinary),
+    # edit (a person in the editor), seed (from the file), file (the file changed on disk),
+    # save (a save from outside the live editor), optimise (a suggestion applied), snapshot
+    sa.Column("kind", sa.String(20)),
+    # the editor tab it came from, or is for (an applied suggestion is that person's to undo)
+    sa.Column("session", sa.String(64), nullable=True),
+    sa.Column("actor_id", sa.String(40), nullable=True),
+    sa.Column("actor", sa.String(320), nullable=True),
+    sa.Column("via", sa.String(20), nullable=True),
+    sa.Column("created_at", sa.Float),
+    sa.Index("ix_collab_updates_room", "workspace_id", "flow_id", "id"),
+)
+
+# Comments on steps: a thread is its first comment and the replies to it. Kept here, not in
+# the flow file.
+flow_comments = sa.Table(
+    "flow_comments",
+    metadata,
+    sa.Column("id", sa.String(40), primary_key=True),
+    sa.Column("workspace_id", sa.String(40)),
+    sa.Column("flow_id", sa.String(100)),
+    sa.Column("step_id", sa.String(100)),
+    # the thread's first comment (None for the first comment itself)
+    sa.Column("thread_id", sa.String(40), nullable=True),
+    sa.Column("body", sa.Text),
+    sa.Column("author_id", sa.String(40), nullable=True),
+    sa.Column("author", sa.String(320)),
+    sa.Column("created_at", sa.Float),
+    sa.Column("resolved_at", sa.Float, nullable=True),
+    sa.Column("resolved_by", sa.String(320), nullable=True),
+    sa.Index("ix_flow_comments_flow", "workspace_id", "flow_id"),
 )
 
 # ── the audit log (Phase 5.6c, migration 0004) ──────────────────────────────

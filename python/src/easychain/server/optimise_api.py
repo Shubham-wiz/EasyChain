@@ -129,6 +129,10 @@ def add_optimise_routes(app: FastAPI) -> None:
         """Score the saved flow's Test Set, ask for rewrites of one step's instructions, and
         score each: on a worker, kept for later."""
         space = space_of(request)
+        rooms = getattr(app.state, "rooms", None)
+        if rooms is not None:
+            # People editing it together: what they typed a moment ago is what gets improved.
+            await rooms.flush(flow_id)
         spec = _flow(request, flow_id)
         try:
             target = find_target(spec, body.step)
@@ -231,7 +235,27 @@ def add_optimise_routes(app: FastAPI) -> None:
                 },
             )
         flow_id = row["flow_id"]
-        spec = _flow(request, flow_id)
+        rooms = getattr(app.state, "rooms", None)
+        live = rooms is not None and await rooms.is_live(flow_id)
+        if live:
+            # Being edited together: the text as everyone has it now, not as last saved.
+            try:
+                spec = await rooms.current(flow_id)
+            except FlowNotFound:
+                raise HTTPException(
+                    404, detail={"message": "That flow doesn't exist (any more)."}
+                ) from None
+            except SpecError as exc:
+                raise HTTPException(
+                    409,
+                    detail={
+                        "message": "The flow has problems as it is being edited now; fix them, "
+                        "then apply the suggestion.",
+                        "problems": exc.problems,
+                    },
+                ) from exc
+        else:
+            spec = _flow(request, flow_id)
         target = results["target"]
         try:
             now = text_fields(spec, target["step"])
@@ -250,11 +274,24 @@ def add_optimise_routes(app: FastAPI) -> None:
                 },
             )
         changed = with_fields(spec, target["step"], candidate["fields"])
-        space_of(request).flows.save(flow_id, changed)
-        version_id = await hub().db.save_version(
-            flow_id, hub().bundle(changed), note=f"suggestion {body.candidate} applied"
-        )
         principal = principal_of(request)
+        if live:
+            # Through the flow's room: everyone in it sees the new text at once, and it is the
+            # change of the person who applied it, for their Undo (rooms.py).
+            version_id = await rooms.change(
+                flow_id,
+                spec_json(changed),
+                base=spec_json(spec),
+                kind="optimise",
+                principal=principal,
+                session=request.headers.get("x-easychain-session"),
+                note=f"suggestion {body.candidate} applied",
+            )
+        else:
+            space_of(request).flows.save(flow_id, changed)
+            version_id = await hub().db.save_version(
+                flow_id, hub().bundle(changed), note=f"suggestion {body.candidate} applied"
+            )
         await hub().db.update_optimisation(
             optimisation_id,
             applied={

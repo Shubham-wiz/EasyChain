@@ -61,6 +61,7 @@ from . import notify
 from .audit import WEBHOOK, AuditMiddleware, add_audit_routes, note
 from .auth import auth_mode, authorize, principal_of, require
 from .auth_api import add_auth_routes
+from .collab_api import Comments, add_collab_routes
 from .cron import CronError, next_fire
 from .cron import describe as describe_cron
 from .db import Database, checkpoint_url
@@ -77,6 +78,7 @@ from .network import add_network_routes
 from .observe_api import add_observe_routes
 from .optimise_api import add_optimise_routes
 from .publish_api import add_publish_routes
+from .rooms import Rooms
 from .secrets import SecretStore, VaultLocked, masked, unmasked
 from .spaces import Space, Spaces, in_workspace
 from .sso import add_sso_routes
@@ -252,6 +254,8 @@ def create_app(
             log.warning("Couldn't check the Knowledge Base documents: %s", exc)
         resources = await open_resources(checkpoint_url(db_url))
         app.state.hub = Hub(db, resources, flows, vault, spaces=spaces)
+        # Flows people edit together (rooms.py, docs/collaboration.md).
+        app.state.rooms = app.state.hub.rooms = Rooms(app.state.hub)
         listener = app.state.listener = listen(db_url, app.state.hub.bus)
         if auth_mode() == "on":
             code = await app.state.hub.accounts.setup_code()
@@ -276,6 +280,10 @@ def create_app(
             if task is not None:
                 with contextlib.suppress(Exception):
                     await asyncio.wait_for(task, 15)
+            try:
+                await app.state.rooms.aclose()
+            except Exception:
+                log.exception("Couldn't write the flows being edited together")
             if listener is not None:
                 await listener.aclose()
             await resources.aclose()
@@ -304,6 +312,7 @@ def create_app(
     add_testset_routes(app)
     add_testrun_routes(app)
     add_optimise_routes(app)
+    add_collab_routes(app)
     add_custom_step_routes(app)
     add_environment_routes(app)
     add_publish_routes(app)
@@ -422,7 +431,7 @@ def create_app(
         return space().flows.list()
 
     @app.post("/api/flows", status_code=201)
-    def create_flow(req: CreateFlowRequest, request: Request) -> dict[str, Any]:
+    async def create_flow(req: CreateFlowRequest, request: Request) -> dict[str, Any]:
         if req.template:
             try:
                 spec = load_template(req.template)
@@ -445,8 +454,17 @@ def create_app(
         else:
             spec = blank_flow(req.name or "My flow")
         flow_id = space().flows.create(spec)
+        await forget_live(flow_id)
         note(request, flow_id, name=spec.name)
         return {"id": flow_id, "spec": spec_json(spec)}
+
+    async def forget_live(flow_id: str, message: str | None = None) -> None:
+        """A flow was deleted, or made with the id of one deleted outside the app: what was
+        kept of editing it together (and its comments) goes too."""
+        rooms = getattr(app.state, "rooms", None)
+        if rooms is not None:
+            await rooms.forget(flow_id, message)
+            await Comments(app.state.hub.db).forget(flow_id)
 
     def resolve_flow(flow_id: str) -> FlowSpec | None:
         """Flows used as Sub-flows come from the workspace."""
@@ -473,12 +491,38 @@ def create_app(
         return {"id": flow_id, "spec": spec_json(_get(flow_id))}
 
     @app.put("/api/flows/{flow_id}")
-    async def save_flow(flow_id: str, spec: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    async def save_flow(
+        flow_id: str, request: Request, spec: dict[str, Any] = Body(...)
+    ) -> dict[str, Any]:
+        # The flow, or {"spec": the flow, "base": the flow as the editor loaded it}: then only
+        # what changed from the base is saved, merged with what others changed meanwhile.
+        base = None
+        if isinstance(spec.get("spec"), dict) and "steps" not in spec:
+            base = spec.get("base") if isinstance(spec.get("base"), dict) else None
+            spec = spec["spec"]
         parsed = _spec_or_422(spec)
+        if base is not None:
+            base = spec_json(_spec_or_422(base))
+        rooms = getattr(app.state, "rooms", None)
         try:
+            if rooms is not None and await rooms.is_live(flow_id):
+                # Someone has it open (or had): through its room, so they see it at once.
+                version_id = await rooms.change(
+                    flow_id,
+                    spec_json(parsed),
+                    base=base,
+                    kind="save",
+                    principal=principal_of(request),
+                )
+                return {"id": flow_id, "saved": True, "version_id": version_id}
             space().flows.save(flow_id, parsed)
         except FlowNotFound:
             raise HTTPException(404, detail={"message": "Bad flow id."}) from None
+        except SpecError as exc:
+            raise HTTPException(
+                422,
+                detail={"message": "The saved flow file has problems.", "problems": exc.problems},
+            ) from exc
         version_id = None
         hub_ = getattr(app.state, "hub", None)
         if hub_ is not None:
@@ -486,11 +530,12 @@ def create_app(
         return {"id": flow_id, "saved": True, "version_id": version_id}
 
     @app.delete("/api/flows/{flow_id}")
-    def delete_flow(flow_id: str) -> dict[str, Any]:
+    async def delete_flow(flow_id: str) -> dict[str, Any]:
         try:
             space().flows.delete(flow_id)
         except FlowNotFound:
             raise HTTPException(404, detail={"message": "That flow doesn't exist."}) from None
+        await forget_live(flow_id, "This flow was deleted.")
         return {"deleted": True}
 
     @app.get("/api/flows/{flow_id}/yaml", response_class=PlainTextResponse)
