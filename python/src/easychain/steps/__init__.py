@@ -10,6 +10,7 @@ from .actions import CodeHandler, HttpRequestHandler
 from .agent import AgentHandler
 from .ai import AIModelHandler, InstructionsHandler
 from .base import FormField, StepCode, StepHandler
+from .custom import CustomStepHandler, custom_catalog
 from .deep_agent import DeepAgentHandler, HelperHandler
 from .flow_control import AskHumanHandler, ForEachHandler, SubflowHandler
 from .io_steps import InputHandler, OutputHandler
@@ -40,6 +41,7 @@ HANDLERS: dict[str, StepHandler] = {
         JumpHandler(),
         SubflowHandler(),
         AskHumanHandler(),
+        CustomStepHandler(),
     ]
 }
 
@@ -61,7 +63,9 @@ def handler_for(step_type: str) -> StepHandler:
 
 
 def catalog() -> dict:
-    return {"categories": CATEGORIES, "steps": [h.catalog() for h in HANDLERS.values()]}
+    """Every step type, and each custom step installed in the workspace of the work in hand."""
+    steps = [h.catalog() for h in HANDLERS.values()]
+    return {"categories": CATEGORIES, "steps": steps + custom_catalog()}
 
 
 __all__ = ["HANDLERS", "FormField", "StepCode", "StepHandler", "catalog", "handler_for"]

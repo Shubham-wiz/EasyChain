@@ -832,6 +832,77 @@
       "title": "Connection",
       "type": "object"
     },
+    "CustomSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "package": {
+          "description": "The custom step's package id (Custom steps), for example word-count.",
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+          "title": "Package",
+          "type": "string"
+        },
+        "version": {
+          "description": "The package version this step uses, exactly (MAJOR.MINOR.PATCH). A newer version is used only when the flow is changed to it.",
+          "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$",
+          "title": "Version",
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": true,
+          "description": "The step's settings, by the package's form field keys. Settings left out take the package's defaults.",
+          "title": "Values",
+          "type": "object"
+        }
+      },
+      "required": [
+        "package",
+        "version"
+      ],
+      "title": "CustomSettings",
+      "type": "object"
+    },
+    "CustomStep": {
+      "additionalProperties": false,
+      "description": "A step from the custom step registry: the package's code, run like a Code step with this\nstep's settings.",
+      "properties": {
+        "id": {
+          "description": "Unique id; also the LangGraph node name.",
+          "pattern": "^[a-z][a-z0-9_]{0,62}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "description": "Label shown on the canvas.",
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "run": {
+          "$ref": "#/$defs/RunPolicy"
+        },
+        "type": {
+          "const": "custom",
+          "title": "Type",
+          "type": "string"
+        },
+        "settings": {
+          "$ref": "#/$defs/CustomSettings"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "settings"
+      ],
+      "title": "CustomStep",
+      "type": "object"
+    },
     "DataField": {
       "additionalProperties": false,
       "description": "A named field of Flow Data (LangGraph state key).",
@@ -2785,6 +2856,7 @@
             "ai_model": "#/$defs/AIModelStep",
             "ask_human": "#/$defs/AskHumanStep",
             "code": "#/$defs/CodeStep",
+            "custom": "#/$defs/CustomStep",
             "decision": "#/$defs/DecisionStep",
             "deep_agent": "#/$defs/DeepAgentStep",
             "for_each": "#/$defs/ForEachStep",
@@ -2856,6 +2928,9 @@
           },
           {
             "$ref": "#/$defs/McpToolStep"
+          },
+          {
+            "$ref": "#/$defs/CustomStep"
           }
         ]
       },

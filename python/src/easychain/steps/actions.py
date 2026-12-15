@@ -249,15 +249,16 @@ class HttpRequestHandler(StepHandler):
 
 
 @functools.lru_cache(maxsize=4096)
-def analyse_code(code: str) -> CodeAnalysis:
-    """Parse once per distinct code text (checks call this many times per flow)."""
-    return CodeAnalysis(code)
+def analyse_code(code: str, arity: int = 1) -> CodeAnalysis:
+    """Parse once per distinct code text (checks call this many times per flow). ``arity`` 2:
+    a custom step package's ``run(data, settings)``."""
+    return CodeAnalysis(code, arity)
 
 
 class CodeAnalysis:
     """What a Code step's Python does, worked out from its syntax tree."""
 
-    def __init__(self, code: str):
+    def __init__(self, code: str, arity: int = 1):
         self.error: str | None = None
         self.error_line: int | None = None
         self.func: ast.FunctionDef | None = None
@@ -294,18 +295,20 @@ class CodeAnalysis:
             for n in tree.body
             if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name == "run"
         ]
+        signature = "run(data)" if arity == 1 else "run(data, settings)"
         if not runs:
             self.error = (
-                "The code needs a function called run(data) that returns the fields to update."
+                f"The code needs a function called {signature} that returns the fields to update."
             )
             return
         func = runs[0]
         if isinstance(func, ast.AsyncFunctionDef):
-            self.error = "run(data) can't be async in this version; use a normal def."
+            self.error = f"{signature} can't be async in this version; use a normal def."
             self.error_line = func.lineno
             return
-        if len(func.args.args) != 1 or func.args.vararg or func.args.kwonlyargs:
-            self.error = "run should take exactly one argument: run(data)."
+        if len(func.args.args) != arity or func.args.vararg or func.args.kwonlyargs:
+            what = "one argument" if arity == 1 else "two arguments"
+            self.error = f"run should take exactly {what}: {signature}."
             self.error_line = func.lineno
             return
         self.func = func
@@ -395,6 +398,27 @@ _SAFE_IMPORTS: dict[str, tuple[str, str | None]] = {
     "create_agent": ("langchain.agents", "create_agent"),
     "init_embeddings": ("langchain.embeddings", "init_embeddings"),
 }
+
+
+def code_clashes(info: CodeAnalysis) -> set[str]:
+    """Top-level names in step code that the generated module already uses."""
+    reserved = Names.reserved()
+    # `import math` binds the very module the generated code imports under that name.
+    same_module = {
+        module
+        for _, _, specs in info.imports
+        for module, name, alias in specs
+        if name is None and alias in (None, module) and "." not in module
+    }
+    clash = (info.top_level_names - same_module - {"*"}) & (reserved - {"data"})
+    for _, _, specs in info.imports:
+        for module, name, alias in specs:
+            bound = alias or (name if name else module.split(".")[0])
+            if bound in same_module:
+                continue
+            if bound in reserved and _SAFE_IMPORTS.get(bound) != (module, name):
+                clash.add(bound)
+    return clash
 
 
 class CodeHandler(StepHandler):
@@ -504,22 +528,7 @@ class CodeHandler(StepHandler):
                         setting="code",
                     )
                 )
-        reserved = Names.reserved()
-        # `import math` binds the very module the generated code imports under that name.
-        same_module = {
-            module
-            for _, _, specs in info.imports
-            for module, name, alias in specs
-            if name is None and alias in (None, module) and "." not in module
-        }
-        clash = (info.top_level_names - same_module) & (reserved - {"data"})
-        for _, _, specs in info.imports:
-            for module, name, alias in specs:
-                bound = alias or (name if name else module.split(".")[0])
-                if bound in same_module:
-                    continue
-                if bound in reserved and _SAFE_IMPORTS.get(bound) != (module, name):
-                    clash.add(bound)
+        clash = code_clashes(info)
         if "*" in info.top_level_names:
             issues.append(
                 error(

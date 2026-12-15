@@ -183,7 +183,8 @@ def effective_mode(settings: SandboxSettings) -> str:
 # ── Running code ──────────────────────────────────────────────────────────────
 
 # The program the container runs (``python -I -c``). It reads {"code", "data"} as JSON from
-# stdin, runs the step's ``run(data)``, and writes {"ok": …} as JSON to stdout. Anything the
+# stdin, runs the step's ``run(data)`` (a custom step's ``run(data, settings)`` when the payload
+# has "settings"), and writes {"ok": …} as JSON to stdout. Anything the
 # code prints goes to stderr, so it can't be mistaken for the result.
 RUNNER = r'''
 import json, sys, traceback
@@ -215,7 +216,11 @@ try:
     key = payload.get("idempotency_key")
     space = {"__name__": "easychain_code_step", "idempotency_key": lambda: key}
     exec(compile(payload["code"], "<code step>", "exec"), space)
-    result = space["run"](wrap(payload["data"]))
+    if "settings" in payload:
+        # A custom step's package: run(data, settings), with the step's settings.
+        result = space["run"](wrap(payload["data"]), payload["settings"])
+    else:
+        result = space["run"](wrap(payload["data"]))
     text = json.dumps({"ok": True, "result": result}, default=str)
 except MemoryError:
     text = json.dumps({"ok": False, "type": "MemoryError", "message": "", "traceback": ""})
@@ -330,17 +335,23 @@ class DockerSandbox:
         network: bool = False,
         timeout: float | None = None,
         idempotency_key: str | None = None,
+        settings: dict[str, Any] | None = None,
     ) -> Any:
         """Run ``code``'s ``run(data)`` in the sandbox and return what it returned.
         ``idempotency_key`` is what the code's ``idempotency_key()`` returns (steps that run at
-        most once)."""
+        most once). ``settings``: a custom step's, for its ``run(data, settings)``."""
         image = self.image_for(list(requirements or []))
         self.ensure(image)
         limit = min(timeout or self.settings.timeout, self.settings.timeout)
         name = f"easychain-code-{uuid.uuid4().hex[:12]}"
-        payload = json.dumps(
-            {"code": code, "data": plain(data), "idempotency_key": idempotency_key}
-        )
+        body: dict[str, Any] = {
+            "code": code,
+            "data": plain(data),
+            "idempotency_key": idempotency_key,
+        }
+        if settings is not None:
+            body["settings"] = plain(settings)
+        payload = json.dumps(body)
         began = time.monotonic()
         try:
             done = subprocess.run(
@@ -453,13 +464,14 @@ def sandboxed(
 ) -> Callable[[Any], Any]:
     """A Code step's function that runs the step's code in the sandbox (as Settings say at
     the time of the call), or the original function when the sandbox is off.
-    ``idempotency_key`` is the module's own helper, for steps that run at most once."""
+    ``idempotency_key`` is the module's own helper, for steps that run at most once. A custom
+    step package's function (``info["settings"]``) takes the step's settings too."""
 
-    def run_step(data: Any) -> Any:
+    def run_step(data: Any, *more: Any) -> Any:
         current = settings()
         mode = effective_mode(current)
         if mode == "off":
-            return original(data)
+            return original(data, *more)
         if mode == "unavailable":
             raise SandboxUnavailable(
                 "Code steps must run in the sandbox (Settings → Sandbox), but Docker can't be "
@@ -474,6 +486,7 @@ def sandboxed(
             idempotency_key=idempotency_key()
             if info.get("side_effect") and idempotency_key
             else None,
+            settings=(more[0] if more else {}) if info.get("settings") else None,
         )
 
     run_step.__name__ = getattr(original, "__name__", "run_step")

@@ -40,6 +40,9 @@ from .test_compiler_golden import CASES, GOLDEN, _name, resolve
 
 EXPECTED = GOLDEN / "expected_ts"
 
+# The golden cases' custom steps are installed (tests/golden/cases/steps).
+pytestmark = pytest.mark.usefixtures("golden_steps")
+
 
 def _compile(path: Path):
     return compile_flow_ts(

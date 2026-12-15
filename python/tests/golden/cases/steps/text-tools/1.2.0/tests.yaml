@@ -1,0 +1,10 @@
+cases:
+- name: Lower case by default
+  inputs: {text: Hello  WORLD}
+  expect:
+    output.clean_text: hello world
+- name: Upper case, three words, with a start
+  settings: {mode: upper, max_words: 3, prefix: '> '}
+  inputs: {text: one two three four}
+  expect:
+    output.clean_text: '> ONE TWO THREE'

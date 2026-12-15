@@ -80,6 +80,7 @@ from .publish_api import add_publish_routes
 from .secrets import SecretStore, VaultLocked, masked, unmasked
 from .spaces import Space, Spaces, in_workspace
 from .sso import add_sso_routes
+from .steps_api import add_custom_step_routes
 from .store import FlowNotFound, FlowStore
 from .testruns_api import add_testrun_routes
 from .testsets_api import add_testset_routes
@@ -303,6 +304,7 @@ def create_app(
     add_testset_routes(app)
     add_testrun_routes(app)
     add_optimise_routes(app)
+    add_custom_step_routes(app)
     add_environment_routes(app)
     add_publish_routes(app)
     add_gateway_routes(app)
@@ -565,8 +567,9 @@ def create_app(
             return {}
 
     def sandbox_issues(spec: FlowSpec) -> list[Any]:
-        """A Code step will run without the sandbox, or can't run because it is required."""
-        code_steps = [s for s in spec.steps if s.type == "code"]
+        """A Code step (or a custom step, which runs like one) will run without the sandbox,
+        or can't run because it is required."""
+        code_steps = [s for s in spec.steps if s.type in ("code", "custom")]
         if not code_steps:
             return []
         settings = sandbox_settings(_saved_setting("sandbox"))
@@ -581,7 +584,7 @@ def create_app(
                     "sandbox_unavailable",
                     f"Code steps must run in the sandbox, but Docker can't be used: {reason}",
                     step=code_steps[0].id,
-                    setting="code",
+                    setting="code" if code_steps[0].type == "code" else None,
                     hint="Start Docker (Docker Desktop on Windows and macOS), or change the "
                     "sandbox in Settings.",
                     fix=fix,
@@ -592,7 +595,7 @@ def create_app(
                 "sandbox_off",
                 f"Code steps will run in Easy Chain's own process, not in a sandbox: {reason}",
                 step=code_steps[0].id,
-                setting="code",
+                setting="code" if code_steps[0].type == "code" else None,
                 hint="Install and start Docker (Docker Desktop on Windows and macOS) to run "
                 "them in a sandbox. Only run code you trust without one.",
                 fix=fix,

@@ -1,0 +1,25 @@
+id: post-note
+name: Post a note
+version: 0.1.0
+description: Posts a note to a team's notice board and saves its id.
+icon: send
+category: actions
+form:
+- key: board
+  label: Board
+  kind: text
+  default: general
+- key: message
+  label: Message
+  kind: template
+  required: true
+- key: save_as
+  label: Save the note's id as
+  kind: field_name
+  default: note_id
+writes:
+- '{save_as}'
+requirements:
+- python-slugify==8.0.4
+network: true
+side_effect: true

@@ -1,5 +1,6 @@
 """Workspaces (Phase 5.6d, docs/workspaces.md): each has its own flows, runs, Inbox, triggers,
-Knowledge Bases, skills, settings and secrets vault, and its own people with their roles.
+Knowledge Bases, skills, custom steps, settings and secrets vault, and its own people with their
+roles.
 
 A **Space** is where one workspace keeps its files:
 
@@ -31,7 +32,7 @@ from typing import Any
 from starlette.requests import HTTPConnection
 
 from .. import current_workspace as context
-from .. import environments, scoped_env
+from .. import custom_steps, environments, scoped_env
 from ..skills import SkillLibrary, reset_library_here, use_library_here
 from .auth import DEFAULT_WORKSPACE, principal_of
 from .secrets import SecretStore
@@ -65,7 +66,13 @@ class Space:
     skills: SkillLibrary
     # Where the workspace keeps its files (None: in memory only, for scripts and tests).
     root: Path | None = None
+    # The custom steps installed here (Phase 6.2): <flows>/steps.
+    steps: custom_steps.StepLibrary | None = None
     _env_vaults: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.steps is None:
+            self.steps = custom_steps.StepLibrary(self.flows.workspace / "steps")
 
     def setting(self, name: str) -> str:
         """The settings key of ``name`` for this workspace (the default keeps the plain one)."""
@@ -150,11 +157,13 @@ def _enter(space: Space, environment: environments.Environment | None = None) ->
         scoped_env.use(secrets),
         use_library_here(space.skills),
         environments.use(environment),
+        custom_steps.use_library_here(space.steps),
     )
 
 
 def _leave(tokens: tuple[Any, ...]) -> None:
-    workspace, layer, skills, environment = tokens
+    workspace, layer, skills, environment, steps = tokens
+    custom_steps.reset_library_here(steps)
     environments.reset(environment)
     reset_library_here(skills)
     scoped_env.reset(layer)

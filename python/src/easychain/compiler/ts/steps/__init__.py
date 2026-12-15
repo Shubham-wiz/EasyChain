@@ -13,6 +13,7 @@ from ..codegen import TsContext, TsStepCode
 from .actions import emit_code, emit_http_request
 from .agents import emit_agent, emit_deep_agent
 from .ai import emit_ai_model, emit_instructions
+from .custom import emit_custom
 from .flow import emit_ask_human, emit_for_each
 from .knowledge import emit_knowledge_search, emit_memory, emit_sql_query
 from .logic import emit_decision, emit_jump
@@ -31,6 +32,7 @@ TS_EMITTERS: dict[str, Callable[[Any, TsContext], TsStepCode]] = {
     "jump": emit_jump,
     "ask_human": emit_ask_human,
     "for_each": emit_for_each,
+    "custom": emit_custom,
 }
 
 # Step types the LangGraph.js export can't write yet (checks.py says so before an export).

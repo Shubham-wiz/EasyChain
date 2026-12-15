@@ -29,6 +29,7 @@ from .test_compiler_golden import CASES, _name, resolve
 _node = node_version()
 pytestmark = [
     pytest.mark.js,
+    pytest.mark.usefixtures("golden_steps"),
     pytest.mark.skipif(
         _node is None or _node[0] < 22, reason="needs Node.js 22 or newer (the LangGraph.js export)"
     ),

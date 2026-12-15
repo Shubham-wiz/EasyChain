@@ -145,6 +145,8 @@ class TsModule:
         self.uses_store = False
         # Code steps' JavaScript, in its own files: path -> source.
         self.code_files: dict[str, str] = {}
+        # Custom step packages already imported: (package id, version) -> function name.
+        self.custom_functions: dict[tuple[str, str], str] = {}
         # Steps already wrapped as agent tools: step id -> factory name.
         self.agent_tools: dict[str, str] = {}
 

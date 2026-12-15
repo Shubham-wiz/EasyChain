@@ -1,0 +1,5 @@
+cases:
+- name: Saves an id
+  settings: {message: Hello}
+  expect:
+    status: ok

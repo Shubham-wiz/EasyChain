@@ -20,6 +20,8 @@ from easychain.spec import load_spec
 from .conftest import TEMPLATES
 
 GOLDEN = Path(__file__).parent / "golden"
+# The golden cases' custom steps are installed (tests/golden/cases/steps).
+pytestmark = pytest.mark.usefixtures("golden_steps")
 CASES = sorted((GOLDEN / "cases").glob("*.flow.yaml")) + sorted(TEMPLATES.glob("*.flow.yaml"))
 
 

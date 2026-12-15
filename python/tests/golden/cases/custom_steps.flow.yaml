@@ -1,0 +1,39 @@
+version: 1
+name: Custom steps
+description: Two steps from the custom step registry, one used twice, one that posts a note.
+steps:
+  - id: start
+    type: input
+    settings:
+      fields:
+        - {name: text}
+        - {name: who, required: false, default: team}
+  - id: clean
+    type: custom
+    name: Clean the text
+    settings:
+      package: text-tools
+      version: 1.2.0
+      values: {source: text, mode: title, max_words: 12, prefix: 'For {who}: ', save_as: title}
+  - id: shout
+    type: custom
+    settings:
+      package: text-tools
+      version: 1.2.0
+      values: {source: text, mode: upper, save_as: loud}
+  - id: post
+    type: custom
+    name: Post it
+    settings:
+      package: post-note
+      version: 0.1.0
+      values: {message: '{title}', save_as: note_id}
+  - id: finish
+    type: output
+    settings:
+      fields: [title, loud, note_id]
+connections:
+  - {from: start, to: clean}
+  - {from: clean, to: shout}
+  - {from: shout, to: post}
+  - {from: post, to: finish}

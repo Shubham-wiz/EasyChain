@@ -144,6 +144,8 @@ def _step_issues(step: Any, an: FlowAnalysis) -> list[Issue]:
         )
     if step.type == "code":
         issues += _code_issues(step)
+    if step.type == "custom":
+        issues += _custom_issues(step, an)
     if step.type == "knowledge_search":
         model = s.embedding_model
         info = EMBEDDING_MODELS.get(model)
@@ -192,6 +194,38 @@ def _code_issues(step: Any) -> list[Issue]:
                 step=step.id,
                 setting="code_js",
                 hint="For example: function run(data) { return { total: data.price * 2 }; }",
+            )
+        ]
+    return []
+
+
+def _custom_issues(step: Any, an: FlowAnalysis) -> list[Issue]:
+    package = an.handlers[step.id].package(step)
+    if package is None:
+        return []  # the usual checks say it isn't installed
+    name = package.manifest.name
+    if not package.code_js.strip():
+        return [
+            error(
+                "js_custom_step_no_js",
+                f"The custom step {name} ({package.label}) has no JavaScript version, so it "
+                "can't be in a LangGraph.js export.",
+                step=step.id,
+                setting="version",
+                hint="Ask its author to add step.js to the package and publish a new version, "
+                "or export the flow as Python.",
+            )
+        ]
+    if not _RUN_FUNCTION.search(package.code_js):
+        return [
+            error(
+                "js_custom_step_no_run",
+                f"The JavaScript of the custom step {name} ({package.label}) has no "
+                "run(data, settings) function.",
+                step=step.id,
+                setting="version",
+                hint="Ask its author to fix step.js and publish a new version, or export the "
+                "flow as Python.",
             )
         ]
     return []

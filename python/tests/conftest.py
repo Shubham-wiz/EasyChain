@@ -63,9 +63,11 @@ def clean_env(monkeypatch: pytest.MonkeyPatch, _test_home: Path) -> Any:
     monkeypatch.setenv("EASYCHAIN_ALLOWED_HOSTS", "testserver")
     yield
     # An app or a CLI command sets the process's Skills library; the next test starts afresh.
+    from easychain import custom_steps
     from easychain.skills import use_library
 
     use_library(None)
+    custom_steps.use_library(None)
     # The secrets vault writes keys into os.environ; don't let them reach the next test.
     for name in _ENV_TO_CLEAR:
         os.environ.pop(name, None)
@@ -91,6 +93,21 @@ def pytest_terminal_summary(terminalreporter: Any) -> None:
         terminalreporter.write_line(
             f"::error file=python/{path},line={(line or 0) + 1},title={title}::{text}"
         )
+
+
+# The custom step packages the golden cases use (tests/golden/cases/steps), as the CLI finds them
+# next to a flow file.
+GOLDEN_STEPS = Path(__file__).resolve().parent / "golden" / "cases" / "steps"
+
+
+@pytest.fixture
+def golden_steps() -> Any:
+    """Compile with the golden cases' custom steps installed."""
+    from easychain import custom_steps
+
+    custom_steps.use_library(custom_steps.StepLibrary(GOLDEN_STEPS))
+    yield GOLDEN_STEPS
+    custom_steps.use_library(None)
 
 
 @pytest.fixture(scope="session")

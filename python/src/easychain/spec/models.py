@@ -570,6 +570,35 @@ class McpToolStep(_StepBase):
     settings: McpToolSettings = Field(default_factory=McpToolSettings)
 
 
+# Custom steps (Phase 6.2, docs/custom-steps.md): a package from the custom step registry, by
+# id and exact version. Ids are like word-count; versions are MAJOR.MINOR.PATCH.
+PACKAGE_ID_PATTERN = r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+PACKAGE_VERSION_PATTERN = r"^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$"
+
+
+class CustomSettings(_Model):
+    package: Annotated[str, Field(pattern=PACKAGE_ID_PATTERN, max_length=64)] = Field(
+        description="The custom step's package id (Custom steps), for example word-count."
+    )
+    version: Annotated[str, Field(pattern=PACKAGE_VERSION_PATTERN)] = Field(
+        description="The package version this step uses, exactly (MAJOR.MINOR.PATCH). A newer "
+        "version is used only when the flow is changed to it."
+    )
+    values: dict[str, Any] = Field(
+        default_factory=dict,
+        description="The step's settings, by the package's form field keys. Settings left out "
+        "take the package's defaults.",
+    )
+
+
+class CustomStep(_StepBase):
+    """A step from the custom step registry: the package's code, run like a Code step with this
+    step's settings."""
+
+    type: Literal["custom"]
+    settings: CustomSettings
+
+
 PIIType = Literal["email", "credit_card", "ip", "mac_address", "url"]
 
 
@@ -793,7 +822,8 @@ Step = Annotated[
     | KnowledgeSearchStep
     | MemoryStep
     | SqlQueryStep
-    | McpToolStep,
+    | McpToolStep
+    | CustomStep,
     Field(discriminator="type"),
 ]
 
@@ -901,4 +931,5 @@ STEP_MODELS: dict[str, type[BaseModel]] = {
     "memory": MemoryStep,
     "sql_query": SqlQueryStep,
     "mcp_tool": McpToolStep,
+    "custom": CustomStep,
 }

@@ -1352,6 +1352,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=1800, help="seconds to wait for the Test Run")
     p.set_defaults(func=cmd_publish)
 
+    from .custom_steps.cli import add_parser as add_steps_parser
+
+    add_steps_parser(sub)
+
     p = sub.add_parser("deploy", help="pack flows for a self-hosted server (Compose or an image)")
     p.add_argument("kind", choices=["compose", "image"])
     p.add_argument("target", help="compose: a new folder for the bundle; image: the image name")
@@ -1463,10 +1467,13 @@ def main(argv: list[str] | None = None) -> int:
     _platform.utf8_console()
     args = build_parser().parse_args(argv)
     if isinstance(getattr(args, "file", None), str):
-        # Skills, like Sub-flows, are found next to the flow (or Test Set) file.
+        # Skills and custom steps, like Sub-flows, are found next to the flow (or Test Set) file.
+        from . import custom_steps
         from .skills import SkillLibrary, use_library
 
-        use_library(SkillLibrary(Path(args.file).resolve().parent / "skills"))
+        folder = Path(args.file).resolve().parent
+        use_library(SkillLibrary(folder / "skills"))
+        custom_steps.use_library(custom_steps.StepLibrary(folder / "steps"))
     return int(args.func(args) or 0)
 
 

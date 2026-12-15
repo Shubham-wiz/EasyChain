@@ -93,6 +93,8 @@ class ModuleContext:
         self.agent_tools: dict[tuple[str, str], str] = {}
         # Code steps' functions (module-level names) and what the sandbox needs to run them.
         self.code_functions: dict[str, dict[str, Any]] = {}
+        # Custom step packages already in the module: (package id, version) -> function name.
+        self.custom_functions: dict[tuple[str, str], str] = {}
 
     def helper(self, name: str) -> str:
         helper = HELPERS[name]

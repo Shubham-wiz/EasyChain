@@ -1,0 +1,40 @@
+id: text-tools
+name: Clean text
+version: 1.2.0
+description: Trims a text field to a number of words and changes its case.
+icon: wand
+category: actions
+author: Easy Chain tests
+form:
+- key: source
+  label: Text to clean
+  kind: field
+  default: text
+  required: true
+- key: mode
+  label: Case
+  kind: select
+  options:
+  - {value: lower, label: lower case}
+  - {value: upper, label: UPPER CASE}
+  - {value: title, label: Title Case}
+  default: lower
+- key: max_words
+  label: Most words
+  kind: number
+  default: 50
+  min: 1
+  max: 1000
+- key: prefix
+  label: Start with
+  kind: template
+  default: ''
+- key: save_as
+  label: Save as
+  kind: field_name
+  default: clean_text
+  required: true
+reads:
+- '{source}'
+writes:
+- '{save_as}'

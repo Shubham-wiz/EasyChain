@@ -197,7 +197,8 @@ def _flow_files(folder: Path) -> list[Path]:
 
 
 def _stage(flows: Path, into: Path) -> int:
-    """Copy the flows, their Test Sets and baselines, and the skills into ``into/flows``."""
+    """Copy the flows, their Test Sets and baselines, the skills and the installed custom steps
+    into ``into/flows``."""
     target = into / "flows"
     target.mkdir(parents=True, exist_ok=True)
     files = _flow_files(flows)
@@ -205,6 +206,9 @@ def _stage(flows: Path, into: Path) -> int:
         shutil.copy2(path, target / path.name)
     if (flows / "skills").is_dir():
         shutil.copytree(flows / "skills", target / "skills", dirs_exist_ok=True)
+    if (flows / "steps").is_dir():
+        # Installed custom steps, which the flows compile with.
+        shutil.copytree(flows / "steps", target / "steps", dirs_exist_ok=True)
     return sum(1 for p in files if p.name.endswith(".flow.yaml"))
 
 

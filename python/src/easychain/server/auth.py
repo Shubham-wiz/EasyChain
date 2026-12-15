@@ -11,11 +11,11 @@ With sign-in on, a request is signed in by a session cookie (the browser) or an 
 in the workspace:
 
 =========  ===================================================================================
-viewer     sees flows, runs, the Inbox, Knowledge Bases and skills
+viewer     sees flows, runs, the Inbox, Knowledge Bases, skills and custom steps
 runner     and starts and stops runs, and answers the Inbox
-editor     and changes flows, Knowledge Bases, triggers and skills, and uses what fetches or
-           calls models (the copilot, importing an API, previews)
-owner      and secrets, server settings, people
+editor     and changes flows, Knowledge Bases, triggers, skills and custom steps (and installs
+           them), and uses what fetches or calls models (the copilot, importing an API, previews)
+owner      and secrets, server settings, people, sharing custom steps with the server
 =========  ===================================================================================
 
 Every route is in ``PERMISSIONS`` with the least role that may use it; ``authorize`` (run for
@@ -256,6 +256,12 @@ PERMISSIONS: dict[tuple[str, str], str] = {
     ("POST", "/api/knowledge/{kb_id}/search"): "viewer",
     ("GET", "/api/skills"): "viewer",
     ("GET", "/api/skills/{name}"): "viewer",
+    ("GET", "/api/custom-steps"): "viewer",
+    ("GET", "/api/custom-steps/registry"): "viewer",
+    ("GET", "/api/custom-steps/{package_id}"): "viewer",
+    ("GET", "/api/custom-steps/{package_id}/diff"): "viewer",
+    ("GET", "/api/custom-steps/{package_id}/versions/{version}"): "viewer",
+    ("GET", "/api/custom-steps/{package_id}/versions/{version}/file"): "viewer",
     ("GET", "/api/sandbox/status"): "viewer",
     ("GET", "/api/settings/copilot"): "viewer",
     # running (a flow given in full, rather than a saved one, needs an Editor: see the route)
@@ -299,6 +305,16 @@ PERMISSIONS: dict[tuple[str, str], str] = {
     ("POST", "/api/knowledge-preview"): "editor",
     ("PUT", "/api/skills/{name}"): "editor",
     ("DELETE", "/api/skills/{name}"): "editor",
+    # custom steps (deleting one with shared versions needs an Owner: see the route)
+    ("POST", "/api/custom-steps"): "editor",
+    ("PUT", "/api/custom-steps/{package_id}"): "editor",
+    ("DELETE", "/api/custom-steps/{package_id}"): "editor",
+    ("POST", "/api/custom-steps/{package_id}/test"): "editor",
+    ("POST", "/api/custom-steps/{package_id}/publish"): "editor",
+    ("POST", "/api/custom-steps/{package_id}/versions/{version}/install"): "editor",
+    ("DELETE", "/api/custom-steps/{package_id}/versions/{version}/install"): "editor",
+    ("POST", "/api/custom-steps/import/preview"): "editor",
+    ("POST", "/api/custom-steps/import"): "editor",
     ("POST", "/api/copilot"): "editor",
     ("PUT", "/api/settings/copilot"): "editor",
     ("POST", "/api/mcp/tools"): "editor",
@@ -311,6 +327,9 @@ PERMISSIONS: dict[tuple[str, str], str] = {
     ("GET", "/api/settings/network"): "editor",
     # the server and its secrets
     ("PUT", "/api/secrets/{name}"): "owner",
+    # sharing a custom step with every workspace on the server
+    ("POST", "/api/custom-steps/{package_id}/versions/{version}/share"): "owner",
+    ("DELETE", "/api/custom-steps/{package_id}/versions/{version}/share"): "owner",
     ("DELETE", "/api/secrets/{name}"): "owner",
     ("PUT", "/api/settings/mcp"): "owner",
     ("PUT", "/api/environments/{environment}"): "owner",

@@ -394,6 +394,44 @@ key_usage = sa.Table(
     sa.Column("count", sa.Integer),
 )
 
+# ── the custom step registry (Phase 6.2, migration 0012) ────────────────────
+
+# A custom step package, owned by the workspace that made it (its id is unique on the server),
+# with the draft its Editors are working on (server/step_registry.py, docs/custom-steps.md).
+step_packages = sa.Table(
+    "step_packages",
+    metadata,
+    sa.Column("id", sa.String(64), primary_key=True),
+    sa.Column("workspace_id", sa.String(40), index=True),
+    sa.Column("name", sa.String(200)),
+    # the package as data (custom_steps.StepPackage.to_dict)
+    sa.Column("draft", sa.JSON),
+    sa.Column("created_by", sa.String(200), nullable=True),
+    sa.Column("created_at", sa.Float),
+    sa.Column("updated_by", sa.String(200), nullable=True),
+    sa.Column("updated_at", sa.Float),
+)
+
+# A version of a package, frozen when it was published (its tests passed) or imported from a
+# file. Shared versions are in the server-wide registry, for other workspaces to install.
+step_package_versions = sa.Table(
+    "step_package_versions",
+    metadata,
+    sa.Column("package_id", sa.String(64), primary_key=True),
+    sa.Column("version", sa.String(40), primary_key=True),
+    sa.Column("workspace_id", sa.String(40), index=True),
+    sa.Column("content", sa.JSON),
+    sa.Column("checksum", sa.String(64)),
+    # "published" (its tests passed here) or "imported" (from a .easystep file)
+    sa.Column("source", sa.String(20)),
+    sa.Column("tests", sa.JSON, nullable=True),
+    sa.Column("published_by", sa.String(200), nullable=True),
+    sa.Column("published_at", sa.Float),
+    sa.Column("shared", sa.Boolean, index=True),
+    sa.Column("shared_by", sa.String(200), nullable=True),
+    sa.Column("shared_at", sa.Float, nullable=True),
+)
+
 # ── the model gateway (Phase 5.5, migration 0009) ───────────────────────────
 
 # Every model call of a run, a Test Run, a Test Set run in the app or the copilot, with its
