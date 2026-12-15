@@ -1,10 +1,11 @@
-import { ArrowRight, CheckCircle2, FilePlus2, KeyRound, Loader2, Moon, Play, Settings, Sun, Trash2, Upload, Workflow } from "lucide-react";
+import { ArrowRight, CheckCircle2, FileInput, FilePlus2, KeyRound, Loader2, Moon, Play, Settings, Sun, Trash2, Upload, Workflow } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import type { FlowListItem, TemplateInfo } from "../lib/types";
 import { timeAgo } from "../lib/utils";
 import { useCan, useRoleNote } from "../state/auth";
 import { useUi } from "../state/ui";
+import { ImportFlowDialog } from "./dialogs/ImportFlowDialog";
 import { SettingsDialog } from "./dialogs/SettingsDialog";
 import { DashboardLink } from "./Dashboard";
 import { KnowledgeLink } from "./Knowledge";
@@ -19,6 +20,7 @@ export function Home({ open }: { open: (flowId: string, opts?: { tryIt?: boolean
   const [templates, setTemplates] = useState<TemplateInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const { theme, toggleTheme, openSettings } = useUi();
   const canEdit = useCan("editor");
@@ -77,6 +79,9 @@ export function Home({ open }: { open: (flowId: string, opts?: { tryIt?: boolean
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => fileRef.current?.click()}>
                 <Upload size={15} /> Open a flow file
+              </Button>
+              <Button variant="outline" onClick={() => setImporting(true)} data-testid="import-flow-open">
+                <FileInput size={15} /> Import a flow
               </Button>
               <Button variant="primary" onClick={() => create("blank", { name: "My flow" })} disabled={busy !== null} data-testid="new-flow">
                 {busy === "blank" ? <Loader2 size={15} className="animate-spin" /> : <FilePlus2 size={15} />} New blank flow
@@ -186,6 +191,7 @@ export function Home({ open }: { open: (flowId: string, opts?: { tryIt?: boolean
         </section>
       </main>
       <SettingsDialog />
+      <ImportFlowDialog open={importing} onOpenChange={setImporting} onImported={(id) => open(id)} />
     </div>
   );
 }

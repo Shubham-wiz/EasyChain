@@ -567,6 +567,24 @@ export interface OpenApiOperation {
   body: OpenApiParam[];
 }
 
+/** What a file from elsewhere (LangGraph Python, a Langflow or Flowise export) becomes. */
+export interface ImportPreview {
+  format: "easychain" | "langgraph" | "langflow" | "flowise" | "flow_spec";
+  format_label: string;
+  name: string;
+  spec: FlowSpec;
+  /** What didn't map, in plain words (also notes on the flow's canvas). */
+  notes: string[];
+  steps: number;
+  step_types: Record<string, number>;
+  /** Problems the checks find (fix them in the editor). */
+  problems: { level: string; message: string; step?: string | null }[];
+}
+
+export interface ImportedFlow extends ImportPreview {
+  id: string;
+}
+
 export interface OpenApiInspection {
   title: string;
   server: string;

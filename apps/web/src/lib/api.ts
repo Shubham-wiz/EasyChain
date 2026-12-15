@@ -1,5 +1,5 @@
 import type { Proposal, TestCase } from "./copilot";
-import type { AccessKey, Dashboard, TracingSettings, TracingState, EnvironmentId, EnvironmentInfo, GatewaySettings, GatewayState, Spending, SpendingBy, SpendingPeriod, Publication, PublishState, TestRunDetail, TestRunResult, TestRunSummary, TestSetInfo, WorkspaceInfo, ApiKeyInfo, AuditPage, AuthStatus, NetworkSettings, SsoProvider, SsoSettings, Me, NewApiKey, Person, Role, Catalog, CheckResult, ChunkPreview, CompileResult, DataField, FlowListItem, FlowSpec, FlowVersion, InboxItem, Issue, KnowledgeBase, KnowledgeDocument, KnowledgeHit, McpServer, McpSettings, McpTool, NotificationSettings, OpenApiInspection, RunEvent, RunSummary, SandboxSettings, SandboxStatus, SavePoint, SecretInfo, Skill, SkillSummary, Step, TemplateInfo, ThreadInfo, Trigger, TriggerKind } from "./types";
+import type { AccessKey, Dashboard, TracingSettings, TracingState, EnvironmentId, EnvironmentInfo, GatewaySettings, GatewayState, Spending, SpendingBy, SpendingPeriod, Publication, PublishState, TestRunDetail, TestRunResult, TestRunSummary, TestSetInfo, WorkspaceInfo, ApiKeyInfo, AuditPage, AuthStatus, NetworkSettings, SsoProvider, SsoSettings, Me, NewApiKey, Person, Role, Catalog, CheckResult, ChunkPreview, CompileResult, DataField, FlowListItem, FlowSpec, FlowVersion, ImportedFlow, ImportPreview, InboxItem, Issue, KnowledgeBase, KnowledgeDocument, KnowledgeHit, McpServer, McpSettings, McpTool, NotificationSettings, OpenApiInspection, RunEvent, RunSummary, SandboxSettings, SandboxStatus, SavePoint, SecretInfo, Skill, SkillSummary, Step, TemplateInfo, ThreadInfo, Trigger, TriggerKind } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -291,6 +291,12 @@ export const api = {
   saveMcpSettings: (body: McpSettings) => request<McpSettings>("/api/settings/mcp", { method: "PUT", ...json(body) }),
   mcpTools: (server: { server_id?: string; server?: McpServer }) =>
     request<{ tools: McpTool[] }>("/api/mcp/tools", { method: "POST", ...json(server) }),
+  // importing a flow from LangGraph Python, Langflow or Flowise (server/import_api.py)
+  previewImport: (body: { text: string; filename?: string }) =>
+    request<ImportPreview>("/api/import/preview", { method: "POST", ...json(body) }),
+  importFlow: (body: { text: string; filename?: string; name?: string }) =>
+    request<ImportedFlow>("/api/import", { method: "POST", ...json(body) }),
+
   inspectOpenApi: (source: string) =>
     request<OpenApiInspection>("/api/openapi/inspect", { method: "POST", ...json({ source }) }),
   openApiSteps: (body: { source: string; operations: string[]; server?: string; auth_header?: string; auth_secret?: string; taken?: string[] }) =>

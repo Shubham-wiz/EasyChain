@@ -1700,8 +1700,9 @@ def drop_defaults(step_type: str, settings: dict[str, Any]) -> dict[str, Any]:
     missing = object()
 
     def same(a: Any, b: Any) -> bool:
-        if isinstance(a, bool) or isinstance(b, bool):
-            return a is b
+        # 30.0 isn't the default 30 here: the code shows which one it was.
+        if isinstance(a, bool | int | float) or isinstance(b, bool | int | float):
+            return type(a) is type(b) and a == b
         return a == b
 
     out: dict[str, Any] = {}

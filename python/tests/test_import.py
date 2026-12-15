@@ -17,7 +17,7 @@ from easychain.importers.base import Ids, ident
 from easychain.importers.codesteps import rename
 from easychain.importers.dataflow import _reduce
 from easychain.runtime import RunOptions, run_flow
-from easychain.spec import dumps_spec, load_spec
+from easychain.spec import FlowSpec, dumps_spec, load_spec, spec_json
 from easychain.steps.actions import analyse_code
 
 from .conftest import TEMPLATES
@@ -111,6 +111,15 @@ def test_every_template_round_trips_through_its_exported_python(name):
     # ...so it compiles to the very same code.
     assert compile_flow(result.spec).source == exported
     assert errors(result.spec) == []
+
+
+def test_code_the_app_compiled_round_trips_too():
+    # The app sends flows as JSON, where a default like a timeout of 30 comes back as 30.0.
+    spec = FlowSpec.model_validate(spec_json(load_spec(TEMPLATES / "summarise-url.flow.yaml")))
+    exported = compile_flow(spec).source
+    result = import_text(exported, "summarise_a_url.py")
+    assert result.notes == []
+    assert compile_flow(result.spec).source == exported
 
 
 def test_a_step_changed_by_hand_after_export_keeps_its_code():
