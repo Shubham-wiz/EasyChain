@@ -9,6 +9,8 @@ gateway records what each call cost, and it can:
 - **retry** failed calls;
 - **smooth** bursts of calls.
 
+It also decides how long each model call is [kept](#how-long-model-calls-are-kept).
+
 Its settings are per workspace, in **Settings → Model gateway**. Editors see them. Owners
 change them, and every change is in the [audit log](audit.md).
 
@@ -26,7 +28,9 @@ The top of the page adds up the cost of model calls. You can group the total by:
 - **run**.
 
 Pick the period: today, the last 7 or 30 days, or this month. Each row shows its calls,
-input and output tokens, and cost.
+input and output tokens, and cost. Past days come from their
+[daily totals](#how-long-model-calls-are-kept), so a long period on a busy workspace stays quick;
+the figures are the same as adding up each call.
 
 **What counts as one call.** Every call is counted once. That covers:
 
@@ -93,6 +97,37 @@ Another workspace never sees them. **Forget cached answers** empties the cache.
 Caching suits drafts, Test Sets and repeated batch work. Real conversations rarely repeat
 exactly. The copilot isn't cached.
 
+## How long model calls are kept
+
+Each model call is kept for **a year** by default. Then only its day's totals stay:
+
+- Every day (UTC), an hour after it ends, its model calls are added into **daily totals** per
+  flow, environment, person and model: the calls, those answered from the cache, those that
+  failed, those with no known price, the tokens and the cost.
+- A call older than you keep it is deleted, but only once its day is in the totals. Nothing
+  is lost from the spending page, budgets or the [dashboard](dashboard.md#daily-totals): they
+  read the totals for past days.
+- What goes is the detail of each call: its run, its step, its error message, and when exactly
+  it happened.
+
+Runs themselves are never deleted, and neither are their events.
+
+**To change it**, set **Keep model calls** in Settings → Model gateway (Owners; Editors see
+it), in days:
+
+- **0** keeps every call for ever.
+- The least is **31 days**: budgets and the spending page read the last month's calls, and
+  "per run" reads the calls themselves.
+- Leaving it blank means the default, a year.
+
+A server's operator can set it for every workspace with `EASYCHAIN_MODEL_CALLS_DAYS`, for
+example `EASYCHAIN_MODEL_CALLS_DAYS=90`, or `0` to keep calls for ever. The setting then shows
+that the server decides. A value under 31 (other than 0) isn't used: the server logs a
+warning and each workspace's own setting applies.
+
+**Who does it.** A worker adds up the days and deletes old calls every ten minutes. With
+several workers, one of them does each turn (see [daily totals](dashboard.md#daily-totals)).
+
 ## Fallbacks, retries and smoothing
 
 **Fallbacks.** For any model, list other models to try in order when its provider fails or
@@ -120,8 +155,9 @@ several workers, each one has its own.
 ## The API
 
 ```
-GET    /api/gateway             (Editors)  → {settings, budgets: [{scope, budget, spent, period, …}], alerts}
-PUT    /api/gateway             (Owners)   ← {budgets, cache, fallbacks, retries, per_second, prices}
+GET    /api/gateway             (Editors)  → {settings, budgets: [{scope, budget, spent, period, …}], alerts,
+                                              keep_calls: {days, source: settings|environment, rolled_until}}
+PUT    /api/gateway             (Owners)   ← {budgets, cache, fallbacks, retries, per_second, prices, keep_calls_days}
 DELETE /api/gateway/cache       (Owners)   → {forgotten}
 GET    /api/spending?period=today|7d|30d|month&by=flow|person|environment|model|run   (Editors)
 ```
@@ -135,15 +171,23 @@ The settings:
   "fallbacks": {"openai:gpt-4.1": ["anthropic:claude-sonnet-4-5"]},
   "retries": 3,
   "per_second": {"openai": 5},
-  "prices": {"openai:ft:gpt-4.1:acme": {"input": 3, "output": 12}}
+  "prices": {"openai:ft:gpt-4.1:acme": {"input": 3, "output": 12}},
+  "keep_calls_days": 365
 }
 ```
 
+`keep_calls.days` is what applies (`source` says whether Settings or
+`EASYCHAIN_MODEL_CALLS_DAYS` decide it); `rolled_until` is the day the daily totals reach
+(every day before it is in them).
+
 A run's summary (`GET /api/runs/{id}`) says who started it (`started_by`). Each call is a row
-in the `model_calls` table, with:
+in the `model_calls` table (kept as long as the workspace keeps calls), with:
 
 - its run, flow, environment and person;
 - its step and model;
 - its tokens and cost;
 - whether it was cached;
 - its error, if any.
+
+Daily totals are in `call_totals`, one row per day, flow, environment, person and model.
+`rollup_marks` says how far each workspace's are.

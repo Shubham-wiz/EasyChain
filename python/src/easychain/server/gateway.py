@@ -8,7 +8,9 @@ A workspace's gateway settings (``gateway``, per workspace) say:
   day or month;
 - **caching**: where answers are cached (drafts and environments) and for how long;
 - **fallbacks** per model, **retries**, **smoothing** (requests a second per provider) and
-  **prices** for models Easy Chain has no price for (or another price).
+  **prices** for models Easy Chain has no price for (or another price);
+- how many days each model call is **kept** (a year by default; server/rollup.py adds older
+  ones into daily totals first, then deletes them).
 
 For each run (and Test Run, Test Set run in the app, copilot request) the server makes a
 ``GatewayPolicy`` (runtime/model_policy.py) with a ``RunMeter``: before each model call it
@@ -21,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
 import time
 from collections.abc import Awaitable, Callable, Coroutine
@@ -65,6 +68,23 @@ class Price(BaseModel):
     output: float = Field(ge=0)
 
 
+# How long model calls are kept (decision 6.5): a year unless a workspace says otherwise, and
+# at least a month and a day, since budgets and the spending page read the calls of the last
+# month. 0 keeps them for ever. EASYCHAIN_MODEL_CALLS_DAYS sets it for every workspace.
+KEEP_CALLS_DAYS = 365
+KEEP_CALLS_AT_LEAST = 31
+KEEP_CALLS_ENV = "EASYCHAIN_MODEL_CALLS_DAYS"
+
+
+def keep_calls_problem(days: int) -> str | None:
+    if 0 < days < KEEP_CALLS_AT_LEAST:
+        return (
+            f"Keep model calls for at least {KEEP_CALLS_AT_LEAST} days (budgets and the "
+            "spending page add up the last month's), or 0 to keep them for ever."
+        )
+    return None
+
+
 class GatewaySettings(BaseModel):
     budgets: dict[Scope, Budget] = Field(default_factory=dict)
     cache: Caching = Field(default_factory=Caching)
@@ -72,6 +92,16 @@ class GatewaySettings(BaseModel):
     retries: int | None = Field(None, ge=0, le=10)
     per_second: dict[str, float] = Field(default_factory=dict)
     prices: dict[str, Price] = Field(default_factory=dict)
+    # Days each model call is kept, then only its day's totals (0: for ever).
+    keep_calls_days: int = Field(KEEP_CALLS_DAYS, ge=0, le=36500)
+
+    @field_validator("keep_calls_days")
+    @classmethod
+    def _keep_calls_days(cls, value: int) -> int:
+        problem = keep_calls_problem(value)
+        if problem:
+            raise ValueError(problem)
+        return value
 
     @field_validator("fallbacks")
     @classmethod
@@ -112,11 +142,43 @@ def settings_key(space: Any) -> str:
 
 
 async def load(db: Any, space: Any) -> GatewaySettings:
+    return await load_by_key(db, settings_key(space))
+
+
+async def load_by_key(db: Any, key: str) -> GatewaySettings:
     try:
-        return GatewaySettings.model_validate(await db.get_setting(settings_key(space), {}) or {})
+        return GatewaySettings.model_validate(await db.get_setting(key, {}) or {})
     except ValueError:
         log.warning("The saved model gateway settings don't fit; using none of them.")
         return GatewaySettings()
+
+
+def keep_calls_from_env() -> int | None:
+    """EASYCHAIN_MODEL_CALLS_DAYS, when it is set to something usable."""
+    raw = os.environ.get(KEEP_CALLS_ENV, "").strip()
+    if not raw:
+        return None
+    try:
+        days = int(raw)
+    except ValueError:
+        days = -1
+    if days < 0 or keep_calls_problem(days):
+        log.warning(
+            "%s=%s isn't usable (give 0, or %d days or more); Settings decide instead.",
+            KEEP_CALLS_ENV,
+            raw,
+            KEEP_CALLS_AT_LEAST,
+        )
+        return None
+    return days
+
+
+def keep_calls(saved: GatewaySettings) -> tuple[int, str]:
+    """How many days the workspace keeps model calls (0: for ever), and who says so."""
+    from_env = keep_calls_from_env()
+    if from_env is not None:
+        return from_env, "environment"
+    return saved.keep_calls_days, "settings"
 
 
 # ── budgets ─────────────────────────────────────────────────────────────────

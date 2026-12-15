@@ -17,7 +17,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from easychain.server import tracing
 from easychain.server.app import create_app
-from easychain.server.dashboard import percentile, summarise, window
+from easychain.server.dashboard import add_duration, duration_percentile, summarise, window
 
 from .test_api_phase2 import APPROVAL
 from .test_gateway import ASK, _run, _until
@@ -39,6 +39,13 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
 
 
 # ── the dashboard's numbers ────────────────────────────────────────────────
+
+
+def percentile(values: list[float], share: float) -> float | None:
+    found: dict[str, list[float]] = {}
+    for value in values:
+        add_duration(found, value)
+    return duration_percentile(found, share)
 
 
 def test_percentiles_are_nearest_rank():

@@ -1,8 +1,8 @@
 """Settings → Model gateway and spending (Phase 5.5, docs/gateway.md).
 
-Editors see the settings, the budgets with what each has spent, and what model calls cost
-per flow, person, environment, model or run; Owners change the settings and forget cached
-answers.
+Editors see the settings, the budgets with what each has spent, what model calls cost per
+flow, person, environment, model or run, and how long model calls are kept; Owners change the
+settings and forget cached answers.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from pydantic import ValidationError
 
 from ..environments import LABELS as ENVIRONMENT_LABELS
 from .audit import note
-from .gateway import GatewaySettings, budget_status, load, period_of, settings_key
+from .gateway import GatewaySettings, budget_status, keep_calls, load, period_of, settings_key
 from .spaces import space_of
 
 PERIODS = ("today", "7d", "30d", "month")
@@ -66,16 +66,26 @@ def add_gateway_routes(app: FastAPI) -> None:
     def db() -> Any:
         return app.state.hub.db
 
-    @app.get("/api/gateway")
-    async def get_gateway(request: Request) -> dict[str, Any]:
-        """The settings, each budget with what it has spent, and the latest alerts."""
-        space = space_of(request)
-        saved = await load(db(), space)
+    async def _state(space: Any, saved: GatewaySettings) -> dict[str, Any]:
+        days, source = keep_calls(saved)
         return {
             "settings": saved.model_dump(),
             "budgets": await budget_status(db(), space, saved),
             "alerts": await db().alerts(space.id),
+            # How long model calls are kept (Settings, or EASYCHAIN_MODEL_CALLS_DAYS), and the
+            # day the daily totals reach (server/rollup.py).
+            "keep_calls": {
+                "days": days,
+                "source": source,
+                "rolled_until": await db().calls_rolled_until(space.id),
+            },
         }
+
+    @app.get("/api/gateway")
+    async def get_gateway(request: Request) -> dict[str, Any]:
+        """The settings, each budget with what it has spent, and the latest alerts."""
+        space = space_of(request)
+        return await _state(space, await load(db(), space))
 
     @app.put("/api/gateway")
     async def save_gateway(request: Request) -> dict[str, Any]:
@@ -100,12 +110,9 @@ def add_gateway_routes(app: FastAPI) -> None:
             budgets=sorted(saved.budgets),
             caching=saved.cache.scopes,
             fallbacks=len(saved.fallbacks),
+            keep_calls_days=saved.keep_calls_days,
         )
-        return {
-            "settings": saved.model_dump(),
-            "budgets": await budget_status(db(), space, saved),
-            "alerts": await db().alerts(space.id),
-        }
+        return await _state(space, saved)
 
     @app.delete("/api/gateway/cache")
     async def forget_answers(request: Request) -> dict[str, Any]:

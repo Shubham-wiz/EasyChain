@@ -840,6 +840,8 @@ export interface GatewaySettings {
   retries: number | null;
   per_second: Record<string, number>;
   prices: Record<string, { input: number; output: number }>;
+  /** Days each model call is kept, then only its day's totals (0: for ever; decision 6.5). */
+  keep_calls_days: number;
 }
 
 export interface BudgetStatus {
@@ -866,6 +868,8 @@ export interface GatewayState {
   settings: GatewaySettings;
   budgets: BudgetStatus[];
   alerts: BudgetAlert[];
+  /** How long model calls are kept: from Settings, or the server's EASYCHAIN_MODEL_CALLS_DAYS. */
+  keep_calls: { days: number; source: "settings" | "environment"; rolled_until: number | null };
 }
 
 export type SpendingPeriod = "today" | "7d" | "30d" | "month";

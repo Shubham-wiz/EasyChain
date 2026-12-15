@@ -32,6 +32,7 @@ from .cron import CronError, next_fire
 from .db import FINISHED
 from .gateway import policy_for
 from .hub import Hub
+from .rollup import upkeep_if_due
 from .tracing import TracingSettings, export_run, flush_langsmith, langsmith_tracer, provider_for
 
 log = logging.getLogger("easychain.worker")
@@ -711,15 +712,32 @@ class Worker:
 
     async def _schedule_loop(self, stop: asyncio.Event) -> None:
         last_cleanup = 0.0
-        while not stop.is_set():
-            try:
-                await self.check_schedules()
-                if time.time() - last_cleanup > 300:
-                    last_cleanup = time.time()
-                    await self.db.drop_old_tokens(time.time() - 600)
-            except Exception:
-                log.exception("Checking schedules failed")
-            await self._wait(stop, 5)
+        upkeep: asyncio.Task[Any] | None = None
+        try:
+            while not stop.is_set():
+                try:
+                    await self.check_schedules()
+                    if time.time() - last_cleanup > 300:
+                        last_cleanup = time.time()
+                        await self.db.drop_old_tokens(time.time() - 600)
+                        # Daily totals and old model calls (rollup.py), when it's this
+                        # worker's turn; beside the schedules, which it mustn't hold up.
+                        if upkeep is None or upkeep.done():
+                            upkeep = asyncio.create_task(self._upkeep())
+                except Exception:
+                    log.exception("Checking schedules failed")
+                await self._wait(stop, 5)
+        finally:
+            if upkeep is not None and not upkeep.done():
+                upkeep.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await upkeep
+
+    async def _upkeep(self) -> None:
+        try:
+            await upkeep_if_due(self.db)
+        except Exception:
+            log.exception("Rolling up daily totals failed")
 
     async def check_schedules(self, now: float | None = None) -> list[str]:
         """Fire due schedules and poll due mailboxes; returns the runs started."""

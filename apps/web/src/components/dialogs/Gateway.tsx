@@ -155,6 +155,7 @@ function GatewayForm({ state, reload }: { state: GatewayState; reload: (next?: G
   const [retries, setRetries] = useState(s.retries == null ? "" : String(s.retries));
   const [rates, setRates] = useState<Rows>(Object.entries(s.per_second).map(([p, r]) => [p, String(r)]));
   const [prices, setPrices] = useState<Rows>(Object.entries(s.prices).map(([m, p]) => [m, `${p.input} / ${p.output}`]));
+  const [keep, setKeep] = useState(String(s.keep_calls_days));
   const [problems, setProblems] = useState<string[] | null>(null);
   const [saved, setSaved] = useState(false);
   const [forgotten, setForgotten] = useState<number | null>(null);
@@ -162,7 +163,9 @@ function GatewayForm({ state, reload }: { state: GatewayState; reload: (next?: G
 
   const build = (): GatewaySettings | string[] => {
     const wrong: string[] = [];
-    const out: GatewaySettings = { budgets: {}, cache: { scopes: caching as GatewaySettings["cache"]["scopes"], hours: Number(hours) || 24 }, fallbacks: {}, retries: retries.trim() ? Number(retries) : null, per_second: {}, prices: {} };
+    const keepDays = keep.trim() ? Number(keep) : 365;
+    if (!Number.isInteger(keepDays) || keepDays < 0) wrong.push("Give how many days to keep model calls as a whole number (0 keeps them for ever).");
+    const out: GatewaySettings = { budgets: {}, cache: { scopes: caching as GatewaySettings["cache"]["scopes"], hours: Number(hours) || 24 }, fallbacks: {}, retries: retries.trim() ? Number(retries) : null, per_second: {}, prices: {}, keep_calls_days: keepDays };
     for (const status of state.budgets) {
       const d = budgets[status.scope];
       if (!d?.limit.trim()) continue;
@@ -289,6 +292,23 @@ function GatewayForm({ state, reload }: { state: GatewayState; reload: (next?: G
         <PairRows label="Prices" from="openai:ft:gpt-4.1:acme" to="3 / 12" rows={prices} onChange={(r) => (setPrices(r), changed())} add="Add a price" />
       </div>
 
+      <div className="space-y-1" data-testid="keep-calls">
+        <p className="text-xs font-medium">Keep model calls</p>
+        <p className="text-xs text-faint">
+          How many days each model call is kept. Older ones are added into daily totals first, so the dashboard, spending and budgets still count them; only the details of each call go. At least 31 days; 0 keeps every call for ever.
+        </p>
+        {state.keep_calls.source === "environment" ? (
+          <p className="text-xs text-muted">
+            {state.keep_calls.days === 0 ? "The server's environment keeps every call for ever" : `The server's environment sets this to ${state.keep_calls.days} days`} (<span className="font-mono">EASYCHAIN_MODEL_CALLS_DAYS</span>), so it can't be changed here.
+          </p>
+        ) : (
+          <div className="flex items-center gap-1.5 text-xs">
+            <Input aria-label="Keep model calls for days" className="h-7 w-20 text-xs" inputMode="numeric" placeholder="365" value={keep} onChange={(e) => (setKeep(e.target.value), changed())} />
+            <span className="text-muted">days</span>
+          </div>
+        )}
+      </div>
+
       <Button size="sm" onClick={() => void save()}>
         {saved ? "Saved" : "Save the model gateway"}
       </Button>
@@ -303,7 +323,7 @@ function GatewayForm({ state, reload }: { state: GatewayState; reload: (next?: G
   );
 }
 
-/** Settings → Model gateway: spending, budgets and alerts, caching, fallbacks, retries, smoothing and prices. */
+/** Settings → Model gateway: spending, budgets and alerts, caching, fallbacks, retries, smoothing, prices and how long model calls are kept. */
 export function GatewaySection() {
   const [state, setState] = useState<GatewayState | null>(null);
   const [version, setVersion] = useState(0);

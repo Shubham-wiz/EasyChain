@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from ..environments import ENVIRONMENTS
 from .audit import note
-from .dashboard import WINDOWS, summarise, window
+from .dashboard import WINDOWS, dashboard_of
 from .spaces import space_of
 from .tracing import TracingSettings, send_test, shown, to_save
 
@@ -48,11 +48,9 @@ def add_observe_routes(app: FastAPI) -> None:
                 detail={"message": f"Pick drafts or an environment: {', '.join(ENVIRONMENTS)}."},
             )
         now = time.time()
-        since, _ = window(days, now)
-        runs, calls = await db().dashboard_rows(
-            space_of(request).id, since=since, flow_id=flow_id or None, environment=environment
+        found = await dashboard_of(
+            db(), space_of(request).id, days=days, now=now, flow_id=flow_id, environment=environment
         )
-        found = summarise(runs, calls, days=days, now=now)
         return {**found, "flow_id": flow_id or None, "environment": environment or None}
 
     async def _saved(request: Request) -> TracingSettings:

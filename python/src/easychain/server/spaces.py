@@ -49,6 +49,14 @@ def current() -> str:
     return context.current()
 
 
+def setting_key(name: str, workspace_id: str) -> str:
+    """The settings key of ``name`` for a workspace (the default keeps the plain one)."""
+    per_workspace = name in WORKSPACE_SETTINGS or name.startswith("environment:")
+    if not per_workspace or workspace_id == DEFAULT_WORKSPACE:
+        return name
+    return f"{name}@{workspace_id}"
+
+
 @dataclass
 class Space:
     id: str
@@ -61,10 +69,7 @@ class Space:
 
     def setting(self, name: str) -> str:
         """The settings key of ``name`` for this workspace (the default keeps the plain one)."""
-        per_workspace = name in WORKSPACE_SETTINGS or name.startswith("environment:")
-        if not per_workspace or self.id == DEFAULT_WORKSPACE:
-            return name
-        return f"{name}@{self.id}"
+        return setting_key(name, self.id)
 
     def env_vault(self, environment: str) -> Any:
         """The secrets of one of the workspace's environments (laid over the workspace's)."""

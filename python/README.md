@@ -133,7 +133,8 @@ per call (gVisor when Docker has it); the loader swaps each Code step's function
 | `migrations/` | Alembic migrations for the run database. They run when Easy Chain starts; a database made before them is stamped at the baseline. A schema change in `db.py` needs a migration (`tests/test_migrations.py` checks they agree). |
 | `listen.py` | On Postgres, one LISTEN connection per process that wakes it when another process writes run events or queues a job. |
 | `hub.py` | Starting, resuming and watching runs; shared by the API, the worker and triggers. |
-| `worker.py` | Leases jobs, runs them, heartbeats, takes over jobs from dead workers. |
+| `worker.py` | Leases jobs, runs them, heartbeats, takes over jobs from dead workers; fires schedules and does the upkeep. |
+| `dashboard.py`, `rollup.py` | The dashboard's figures; the daily totals of runs and model calls the dashboard and spending pages read, and deleting model calls older than a workspace keeps them (one worker every ten minutes). |
 | `store.py` | Flow files in the workspace folder. |
 | `secrets.py` | The encrypted local secrets vault. |
 | `knowledge_api.py`, `integrations_api.py` | Knowledge Bases (documents are queued as `ingest` jobs that workers read); MCP servers and OpenAPI import. |
@@ -185,6 +186,7 @@ See [docs/knowledge.md](../docs/knowledge.md) and [docs/agents.md](../docs/agent
 | `EASYCHAIN_SANDBOX_IMAGE`, `EASYCHAIN_SANDBOX_RUNTIME` | The sandbox image (default `python:3.12-slim`) and container runtime (`auto`: gVisor when Docker has it). |
 | `EASYCHAIN_MCP_SERVERS` | MCP servers for exported code: JSON `{"<server id>": {"transport": …, "url" or "command": …}}` (see docs/steps/mcp_tool.md). |
 | `EASYCHAIN_ALLOWED_HOSTS` | More host names the API answers to (comma-separated; `*.example.com`; `*` for any), e.g. behind a reverse proxy. |
+| `EASYCHAIN_MODEL_CALLS_DAYS` | How many days each model call is kept, for every workspace (otherwise Settings → Model gateway; a year by default). `0` keeps them for ever; at least 31. Older calls stay in daily totals. See [docs/gateway.md](../docs/gateway.md#how-long-model-calls-are-kept). |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, … | Provider keys (or set them in the app; they go in the vault). |
 
 ## Tests

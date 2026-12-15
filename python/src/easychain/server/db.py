@@ -14,11 +14,13 @@ worker picks the job up and carries on from the run's last Save Point.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
 import time
 import uuid
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +29,7 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from .. import current_workspace as context
+from .dashboard import DAY, day_start, merge_errors, merge_tallies, tally
 
 log = logging.getLogger("easychain.db")
 
@@ -90,6 +93,11 @@ runs = sa.Table(
     sa.Column("started_at", sa.Float, nullable=True),
     sa.Column("finished_at", sa.Float, nullable=True),
     sa.Column("duration_ms", sa.Float, nullable=True),
+    # Whether the run is counted in its day's run_totals (migration 0010). Only finished runs
+    # of past days are; a change to one takes its whole day out of the totals again, until the
+    # next roll-up (server/rollup.py).
+    sa.Column("rolled_up", sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.Index("ix_runs_rollup", "workspace_id", "rolled_up", "created_at"),
 )
 
 run_events = sa.Table(
@@ -412,6 +420,103 @@ answer_cache = sa.Table(
     sa.Column("expires_at", sa.Float, index=True),
 )
 
+# ── daily totals (Phase 6, decision 6.5, migration 0010) ────────────────────
+
+# Every table below has a row per UTC day (``day``: the day's start, in seconds) and what the
+# dashboard and the spending pages group by. server/rollup.py fills them; server/dashboard.py
+# and the spending queries read them for past days and the live rows for the rest.
+
+
+def _id_column() -> sa.Column:
+    return sa.Column(
+        "id",
+        sa.BigInteger().with_variant(sa.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+
+
+# Finished runs (those with ``rolled_up`` set) per day, flow and environment.
+run_totals = sa.Table(
+    "run_totals",
+    metadata,
+    _id_column(),
+    sa.Column("workspace_id", sa.String(40)),
+    sa.Column("day", sa.Float),
+    sa.Column("flow_id", sa.String(100), nullable=True),
+    # None: drafts
+    sa.Column("environment", sa.String(20), nullable=True),
+    # The name of the newest of these runs, and when it started (the dashboard shows the
+    # newest name of a flow).
+    sa.Column("flow_name", sa.String(200), nullable=True),
+    sa.Column("last_at", sa.Float),
+    sa.Column("ok", sa.Integer),
+    sa.Column("errors", sa.Integer),
+    sa.Column("cancelled", sa.Integer),
+    # Times to finish of the runs that ended ok or with an error, in buckets 5% wide:
+    # {"<bucket>": [runs, shortest ms, longest ms]} (server/dashboard.py).
+    sa.Column("durations", sa.JSON),
+    sa.Index("ix_run_totals_day", "workspace_id", "day"),
+)
+
+# The errors of those runs per day, flow, environment, kind and message.
+run_error_totals = sa.Table(
+    "run_error_totals",
+    metadata,
+    _id_column(),
+    sa.Column("workspace_id", sa.String(40)),
+    sa.Column("day", sa.Float),
+    sa.Column("flow_id", sa.String(100), nullable=True),
+    sa.Column("environment", sa.String(20), nullable=True),
+    sa.Column("kind", sa.String(60)),
+    sa.Column("message", sa.String(200)),
+    sa.Column("count", sa.Integer),
+    # the newest of them: when it started, which run, at which step
+    sa.Column("last_at", sa.Float),
+    sa.Column("last_run_id", sa.String(40), nullable=True),
+    sa.Column("step", sa.String(100), nullable=True),
+    sa.Index("ix_run_error_totals_day", "workspace_id", "day"),
+)
+
+# Model calls per day and everything the spending page groups by (not the run: "per run"
+# reads the calls themselves, which are kept at least 31 days).
+call_totals = sa.Table(
+    "call_totals",
+    metadata,
+    _id_column(),
+    sa.Column("workspace_id", sa.String(40)),
+    sa.Column("day", sa.Float),
+    sa.Column("kind", sa.String(20)),
+    sa.Column("flow_id", sa.String(100), nullable=True),
+    sa.Column("flow_name", sa.String(200), nullable=True),
+    sa.Column("environment", sa.String(20), nullable=True),
+    sa.Column("user_id", sa.String(40), nullable=True),
+    sa.Column("user_name", sa.String(200), nullable=True),
+    sa.Column("provider", sa.String(40), nullable=True),
+    sa.Column("model", sa.String(200), nullable=True),
+    sa.Column("calls", sa.Integer),
+    sa.Column("cached", sa.Integer),
+    sa.Column("errors", sa.Integer),
+    # calls with no known price (their cost isn't in ``cost``)
+    sa.Column("unpriced", sa.Integer),
+    sa.Column("input_tokens", sa.BigInteger),
+    sa.Column("output_tokens", sa.BigInteger),
+    sa.Column("cost", sa.Float),
+    sa.Column("first_at", sa.Float),
+    sa.Column("last_at", sa.Float),
+    sa.Index("ix_call_totals_day", "workspace_id", "day"),
+)
+
+# Where the roll-up has got to, by name: "calls:<workspace>" (every day before ``at`` is in
+# call_totals, and model_calls before it may be deleted) and "upkeep" (when the next pass is
+# due; one worker claims it).
+rollup_marks = sa.Table(
+    "rollup_marks",
+    metadata,
+    sa.Column("name", sa.String(80), primary_key=True),
+    sa.Column("at", sa.Float),
+)
+
 # ── the audit log (Phase 5.6c, migration 0004) ──────────────────────────────
 
 # What people changed, newest last. Append-only: database triggers refuse UPDATE and DELETE
@@ -448,6 +553,10 @@ meta = sa.Table(
 
 ACTIVE = ("queued", "running")
 FINISHED = ("ok", "error", "cancelled")
+# What of a run its day's totals count: changing one of these takes the day out of them.
+TALLIED = {"status", "duration_ms", "error", "flow_id", "flow_name", "environment", "created_at"}
+# Postgres advisory locks (two-key form): one day's run totals (server/rollup.py).
+ROLLUP_LOCK = 0x524F4C4C  # "ROLL"
 
 
 def new_id() -> str:
@@ -486,6 +595,58 @@ def checkpoint_url(url: str) -> str:
 
 def _row(row: Any) -> dict[str, Any] | None:
     return dict(row._mapping) if row is not None else None
+
+
+def day_ceil(ts: float) -> float:
+    """The start of the first whole UTC day from ``ts`` (``ts`` itself at midnight)."""
+    start = day_start(ts)
+    return start if start == ts else start + DAY
+
+
+# What a day's model calls are added up by (call_totals), and what the spending page groups.
+CALL_KEYS = (
+    "kind",
+    "flow_id",
+    "flow_name",
+    "environment",
+    "user_id",
+    "user_name",
+    "provider",
+    "model",
+)
+SPENDING_KEYS: dict[str, tuple[str, ...]] = {
+    "flow": ("flow_id", "flow_name", "kind"),
+    "person": ("user_id", "user_name"),
+    "environment": ("environment",),
+    "model": ("provider", "model"),
+    "run": ("run_id", "kind", "flow_id", "flow_name", "environment", "user_name"),
+    "total": (),
+}
+SPENDING_SUMS = ("calls", "cached", "errors", "unpriced", "input_tokens", "output_tokens")
+
+
+def _add_spending(
+    into: dict[tuple[Any, ...], dict[str, Any]], names: tuple[str, ...], row: dict[str, Any]
+) -> None:
+    """Add a group of model calls (from the calls or from daily totals) into ``into``."""
+    if not row.get("calls"):
+        return  # "total" of nothing
+    key = tuple(row[n] for n in names)
+    found = into.get(key)
+    if found is None:
+        found = into[key] = {
+            **{n: row[n] for n in names},
+            **{n: 0 for n in SPENDING_SUMS},
+            "cost": 0.0,
+            "first": row["first"],
+            "last": row["last"],
+        }
+    else:
+        found["first"] = min(found["first"], row["first"])
+        found["last"] = max(found["last"], row["last"])
+    for name in SPENDING_SUMS:
+        found[name] += int(row[name] or 0)
+    found["cost"] += float(row["cost"] or 0.0)
 
 
 class Database:
@@ -676,9 +837,14 @@ class Database:
             raise KeyError(run_id)
         now = time.time()
         async with self._tx() as conn:
-            await conn.execute(
-                runs.update().where(runs.c.id == run_id).values(status="queued", pending=None)
+            await self._lock_if_over(conn, run_id)
+            changed = await conn.execute(
+                runs.update()
+                .where(runs.c.id == run_id)
+                .values(status="queued", pending=None)
+                .returning(runs.c.workspace_id, runs.c.created_at, runs.c.rolled_up)
             )
+            await self._unless_rolled_up(conn, changed.first())
             await conn.execute(
                 run_events.insert().values(
                     run_id=run_id,
@@ -788,8 +954,27 @@ class Database:
             return (await conn.execute(query.limit(1))).first() is not None
 
     async def update_run(self, run_id: str, **values: Any) -> None:
+        returned = (runs.c.workspace_id, runs.c.created_at, runs.c.rolled_up)
         async with self._tx() as conn:
-            await conn.execute(runs.update().where(runs.c.id == run_id).values(**values))
+            if TALLIED & values.keys():
+                await self._lock_if_over(conn, run_id)
+            moved = None
+            if "created_at" in values:
+                # It moves to another day: the one it leaves is the one to take out of the totals.
+                moved = (
+                    await conn.execute(
+                        sa.select(*returned).where(runs.c.id == run_id).with_for_update()
+                    )
+                ).first()
+                if moved is not None and moved.rolled_up:
+                    values = {**values, "rolled_up": False}
+            changed = await conn.execute(
+                runs.update().where(runs.c.id == run_id).values(**values).returning(*returned)
+            )
+            if moved is not None:
+                await self._unless_rolled_up(conn, moved)
+            elif TALLIED & values.keys():
+                await self._unless_rolled_up(conn, changed.first())
 
     async def add_events(self, run_id: str, events: list[dict[str, Any]]) -> None:
         if not events:
@@ -1212,22 +1397,49 @@ class Database:
             await conn.execute(model_calls.insert().values(**row))
 
     @staticmethod
-    def _scope(query: Any, scope: str) -> Any:
+    def _scope(query: Any, scope: str, table: sa.Table = model_calls) -> Any:
         """Model calls of a budget's scope: all of the workspace's, drafts' (no environment),
         or one environment's."""
         if scope == "drafts":
-            return query.where(model_calls.c.environment.is_(None))
+            return query.where(table.c.environment.is_(None))
         if scope != "workspace":
-            return query.where(model_calls.c.environment == scope)
+            return query.where(table.c.environment == scope)
         return query
+
+    async def _call_spans(
+        self, conn: Any, workspace_id: str, since: float, until: float | None = None
+    ) -> tuple[list[Any] | None, list[Any]]:
+        """How to read the model calls of [since, until): the whole days already rolled up
+        from ``call_totals`` (None: none), the rest from ``model_calls``."""
+        rolled = await self._mark(conn, f"calls:{workspace_id}")
+        first = day_ceil(since)
+        last = rolled if rolled is not None else first
+        if until is not None:
+            last = min(last, day_start(until))
+        c = model_calls.c
+        live = [c.workspace_id == workspace_id, c.at >= since]
+        if until is not None:
+            live.append(c.at < until)
+        if last <= first:
+            return None, live
+        live.append(sa.or_(c.at < first, c.at >= last))
+        t = call_totals.c
+        return [t.workspace_id == workspace_id, t.day >= first, t.day < last], live
 
     async def spent(self, workspace_id: str, scope: str, since: float) -> float:
         """What the model calls of ``scope`` in the workspace cost since ``since``."""
-        query = sa.select(sa.func.coalesce(sa.func.sum(model_calls.c.cost), 0.0)).where(
-            model_calls.c.workspace_id == workspace_id, model_calls.c.at >= since
-        )
-        async with self.reader.connect() as conn:
-            return float((await conn.execute(self._scope(query, scope))).scalar() or 0.0)
+        total = 0.0
+        async with self._snapshot() as conn:
+            rolled, live = await self._call_spans(conn, workspace_id, since)
+            if rolled is not None:
+                query = sa.select(sa.func.coalesce(sa.func.sum(call_totals.c.cost), 0.0)).where(
+                    *rolled
+                )
+                query = self._scope(query, scope, call_totals)
+                total += float((await conn.execute(query)).scalar() or 0.0)
+            query = sa.select(sa.func.coalesce(sa.func.sum(model_calls.c.cost), 0.0)).where(*live)
+            total += float((await conn.execute(self._scope(query, scope))).scalar() or 0.0)
+        return total
 
     async def spending(
         self,
@@ -1239,77 +1451,425 @@ class Database:
         limit: int = 100,
     ) -> list[dict[str, Any]]:
         """Model calls added up per flow, person, environment, model or run, the costliest
-        first."""
+        first. Days already rolled up come from their daily totals; "run" reads the calls
+        themselves (kept at least 31 days, longer than any period the page shows)."""
+        names = SPENDING_KEYS[by]
+        found: dict[tuple[Any, ...], dict[str, Any]] = {}
         c = model_calls.c
-        keys = {
-            "flow": [c.flow_id, c.flow_name, c.kind],
-            "person": [c.user_id, c.user_name],
-            "environment": [c.environment],
-            "model": [c.provider, c.model],
-            "run": [c.run_id, c.kind, c.flow_id, c.flow_name, c.environment, c.user_name],
-            "total": [],
-        }[by]
-        cost = sa.func.coalesce(sa.func.sum(c.cost), 0.0)
-        query = (
-            sa.select(
-                *keys,
-                sa.func.count().label("calls"),
-                sa.func.sum(sa.case((c.cached == sa.true(), 1), else_=0)).label("cached"),
-                sa.func.sum(sa.case((c.error.is_not(None), 1), else_=0)).label("errors"),
-                sa.func.sum(sa.case((c.cost.is_(None), 1), else_=0)).label("unpriced"),
-                sa.func.coalesce(sa.func.sum(c.input_tokens), 0).label("input_tokens"),
-                sa.func.coalesce(sa.func.sum(c.output_tokens), 0).label("output_tokens"),
-                cost.label("cost"),
-                sa.func.min(c.at).label("first"),
-                sa.func.max(c.at).label("last"),
-            )
-            .where(c.workspace_id == workspace_id, c.at >= since)
-            .group_by(*keys)
-            .order_by(cost.desc(), sa.func.count().desc())
-            .limit(limit)
-        )
-        if until is not None:
-            query = query.where(c.at < until)
-        async with self.reader.connect() as conn:
-            rows = await conn.execute(query)
-            return [dict(r._mapping) for r in rows]
 
-    async def dashboard_rows(
+        def live_query(conditions: list[Any], top: bool) -> Any:
+            keys = [c[n] for n in names]
+            cost = sa.func.coalesce(sa.func.sum(c.cost), 0.0)
+            query = (
+                sa.select(
+                    *keys,
+                    sa.func.count().label("calls"),
+                    sa.func.sum(sa.case((c.cached == sa.true(), 1), else_=0)).label("cached"),
+                    sa.func.sum(sa.case((c.error.is_not(None), 1), else_=0)).label("errors"),
+                    sa.func.sum(sa.case((c.cost.is_(None), 1), else_=0)).label("unpriced"),
+                    sa.func.coalesce(sa.func.sum(c.input_tokens), 0).label("input_tokens"),
+                    sa.func.coalesce(sa.func.sum(c.output_tokens), 0).label("output_tokens"),
+                    cost.label("cost"),
+                    sa.func.min(c.at).label("first"),
+                    sa.func.max(c.at).label("last"),
+                )
+                .where(*conditions)
+                .group_by(*keys)
+            )
+            if top:  # nothing to add to these: only the costliest are needed
+                query = query.order_by(cost.desc(), sa.func.count().desc()).limit(limit)
+            return query
+
+        async with self._snapshot() as conn:
+            if by == "run":
+                live = [c.workspace_id == workspace_id, c.at >= since]
+                if until is not None:
+                    live.append(c.at < until)
+                rolled = None
+            else:
+                rolled, live = await self._call_spans(conn, workspace_id, since, until)
+            if rolled is not None:
+                t = call_totals.c
+                keys = [t[n] for n in names]
+                query = (
+                    sa.select(
+                        *keys,
+                        *(
+                            sa.func.coalesce(sa.func.sum(t[n]), 0).label(n)
+                            for n in ("calls", "cached", "errors", "unpriced")
+                        ),
+                        sa.func.coalesce(sa.func.sum(t.input_tokens), 0).label("input_tokens"),
+                        sa.func.coalesce(sa.func.sum(t.output_tokens), 0).label("output_tokens"),
+                        sa.func.coalesce(sa.func.sum(t.cost), 0.0).label("cost"),
+                        sa.func.min(t.first_at).label("first"),
+                        sa.func.max(t.last_at).label("last"),
+                    )
+                    .where(*rolled)
+                    .group_by(*keys)
+                )
+                for row in await conn.execute(query):
+                    _add_spending(found, names, dict(row._mapping))
+            for row in await conn.execute(live_query(live, top=rolled is None)):
+                _add_spending(found, names, dict(row._mapping))
+        rows = sorted(found.values(), key=lambda r: (-r["cost"], -r["calls"]))
+        return rows[:limit]
+
+    async def dashboard_parts(
         self,
         workspace_id: str,
         *,
         since: float,
+        now: float,
         flow_id: str | None = None,
         environment: str | None = None,
         limit: int = 100_000,
-    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        """The runs started since ``since`` and their model calls, for the dashboard
-        (server/dashboard.py); ``environment`` "drafts" is runs with none."""
-        r, c = runs.c, model_calls.c
-        run_query = (
-            sa.select(r.id, r.flow_id, r.flow_name, r.status, r.created_at, r.duration_ms, r.error)
-            .where(r.workspace_id == workspace_id, r.created_at >= since)
-            .order_by(r.created_at.desc())
-            .limit(limit)
-        )
-        call_query = (
-            sa.select(c.at, c.flow_id, c.input_tokens, c.output_tokens, c.cost)
-            .where(c.workspace_id == workspace_id, c.at >= since, c.kind == "run")
-            .limit(limit * 10)
-        )
-        if flow_id:
-            run_query = run_query.where(r.flow_id == flow_id)
-            call_query = call_query.where(c.flow_id == flow_id)
-        if environment == "drafts":
-            run_query = run_query.where(r.environment.is_(None))
-            call_query = call_query.where(c.environment.is_(None))
-        elif environment:
-            run_query = run_query.where(r.environment == environment)
-            call_query = call_query.where(c.environment == environment)
+    ) -> dict[str, list[dict[str, Any]]]:
+        """What the dashboard adds up (server/dashboard.py) from ``since`` (a day's start):
+        ``run_rows`` and ``error_rows``, the daily totals of runs; ``runs``, the runs not in
+        them (today's, those not over, those changed since); ``call_rows``, the tokens and
+        cost of runs' model calls per day and flow. ``environment`` "drafts" is runs with
+        none. Read at one moment, so a roll-up running meanwhile changes nothing."""
+
+        def where(table: sa.Table) -> list[Any]:
+            conditions = [table.c.workspace_id == workspace_id]
+            if flow_id:
+                conditions.append(table.c.flow_id == flow_id)
+            if environment == "drafts":
+                conditions.append(table.c.environment.is_(None))
+            elif environment:
+                conditions.append(table.c.environment == environment)
+            return conditions
+
+        def sums(table: sa.Table) -> list[Any]:
+            return [
+                sa.func.coalesce(sa.func.sum(table.c.input_tokens), 0).label("input_tokens"),
+                sa.func.coalesce(sa.func.sum(table.c.output_tokens), 0).label("output_tokens"),
+                sa.func.coalesce(sa.func.sum(table.c.cost), 0.0).label("cost"),
+            ]
+
+        r, t, c = runs.c, call_totals.c, model_calls.c
+        async with self._snapshot() as conn:
+            run_rows = await conn.execute(
+                sa.select(run_totals).where(*where(run_totals), run_totals.c.day >= since)
+            )
+            error_rows = await conn.execute(
+                sa.select(run_error_totals).where(
+                    *where(run_error_totals), run_error_totals.c.day >= since
+                )
+            )
+            found = {
+                "run_rows": [dict(row._mapping) for row in run_rows],
+                "error_rows": [dict(row._mapping) for row in error_rows],
+                "call_rows": [],
+            }
+            live_runs = await conn.execute(
+                sa.select(
+                    r.id,
+                    r.flow_id,
+                    r.flow_name,
+                    r.environment,
+                    r.status,
+                    r.created_at,
+                    r.duration_ms,
+                    r.error,
+                )
+                .where(*where(runs), r.created_at >= since, r.rolled_up == sa.false())
+                .order_by(r.created_at.desc())
+                .limit(limit)
+            )
+            found["runs"] = [dict(row._mapping) for row in live_runs]
+            rolled = await self._mark(conn, f"calls:{workspace_id}")
+            day = max(since, rolled) if rolled is not None else since
+            if day > since:
+                rows = await conn.execute(
+                    sa.select(t.day, t.flow_id, *sums(call_totals))
+                    .where(*where(call_totals), t.kind == "run", t.day >= since, t.day < day)
+                    .group_by(t.day, t.flow_id)
+                )
+                found["call_rows"] += [dict(row._mapping) for row in rows]
+            # The days not rolled up yet (usually today and yesterday), one at a time.
+            while day <= now:
+                rows = await conn.execute(
+                    sa.select(c.flow_id, *sums(model_calls))
+                    .where(*where(model_calls), c.kind == "run", c.at >= day, c.at < day + DAY)
+                    .group_by(c.flow_id)
+                )
+                found["call_rows"] += [{"day": day, **dict(row._mapping)} for row in rows]
+                day += DAY
+        return found
+
+    # ── daily totals (decision 6.5, server/rollup.py) ────────────────────────
+
+    @contextlib.asynccontextmanager
+    async def _snapshot(self) -> AsyncIterator[Any]:
+        """Reads that all see the same moment, so daily totals and the rows not in them
+        agree even while a roll-up commits (on Postgres, a REPEATABLE READ transaction; a
+        SQLite read transaction already is one)."""
+        if self.dialect == "postgresql":
+            async with self.engine.connect() as conn:
+                await conn.execution_options(isolation_level="REPEATABLE READ")
+                async with conn.begin():
+                    yield conn
+        else:
+            async with self.reader.connect() as conn:
+                yield conn
+
+    @staticmethod
+    async def _mark(conn: Any, name: str, lock: bool = False) -> float | None:
+        query = sa.select(rollup_marks.c.at).where(rollup_marks.c.name == name)
+        if lock:
+            query = query.with_for_update()
+        value = (await conn.execute(query)).scalar()
+        return None if value is None else float(value)
+
+    async def calls_rolled_until(self, workspace_id: str) -> float | None:
+        """Every day before this is in the workspace's call totals (None: no day yet)."""
         async with self.reader.connect() as conn:
-            found_runs = [dict(row._mapping) for row in await conn.execute(run_query)]
-            found_calls = [dict(row._mapping) for row in await conn.execute(call_query)]
-        return found_runs, found_calls
+            return await self._mark(conn, f"calls:{workspace_id}")
+
+    async def workspace_ids(self) -> list[str]:
+        async with self.reader.connect() as conn:
+            found = {row[0] for row in await conn.execute(sa.select(workspaces.c.id))}
+        return sorted(found | {"default"})
+
+    async def _lock_day(self, conn: Any, workspace_id: str, day: float) -> None:
+        """One writer at a time for a day's run totals (SQLite has one writer anyway)."""
+        if self.dialect == "postgresql":
+            await conn.execute(
+                sa.text("SELECT pg_advisory_xact_lock(CAST(:space AS integer), hashtext(:key))"),
+                {"space": ROLLUP_LOCK, "key": f"{workspace_id}:{int(day)}"},
+            )
+
+    async def _lock_if_over(self, conn: Any, run_id: str) -> None:
+        """Before changing a run that is over (rolled up, or about to be), take its day's lock
+        (on Postgres) in the order a roll-up takes them: the day, then its runs. Two changes to
+        one day's runs then wait for each other rather than deadlock. A run still going can't
+        be rolled up, so changing one (most changes) takes no lock."""
+        if self.dialect != "postgresql":
+            return
+        r = runs.c
+        found = (
+            await conn.execute(
+                sa.select(r.workspace_id, r.created_at, r.status, r.rolled_up).where(r.id == run_id)
+            )
+        ).first()
+        if found is not None and (found.rolled_up or found.status in FINISHED):
+            await self._lock_day(conn, found.workspace_id, day_start(found.created_at))
+
+    async def _unless_rolled_up(self, conn: Any, run: Any) -> None:
+        """A run that changed after it was rolled up takes its day out of the totals (all its
+        runs are read as they are until the next roll-up adds them again)."""
+        if run is not None and run.rolled_up:
+            await self._unroll(conn, run.workspace_id, day_start(run.created_at))
+
+    async def _unroll(self, conn: Any, workspace_id: str, day: float) -> None:
+        await self._lock_day(conn, workspace_id, day)
+        for table in (run_totals, run_error_totals):
+            await conn.execute(
+                table.delete().where(table.c.workspace_id == workspace_id, table.c.day == day)
+            )
+        r = runs.c
+        await conn.execute(
+            runs.update()
+            .where(
+                r.workspace_id == workspace_id,
+                r.created_at >= day,
+                r.created_at < day + DAY,
+                r.rolled_up == sa.true(),
+            )
+            .values(rolled_up=False)
+        )
+
+    async def next_run_day(self, workspace_id: str, before: float) -> float | None:
+        """The first day before ``before`` with runs that are over and not rolled up yet."""
+        r = runs.c
+        query = sa.select(sa.func.min(r.created_at)).where(
+            r.workspace_id == workspace_id,
+            r.rolled_up == sa.false(),
+            r.status.in_(FINISHED),
+            r.created_at < before,
+        )
+        async with self.reader.connect() as conn:
+            found = (await conn.execute(query)).scalar()
+        return None if found is None else day_start(found)
+
+    async def roll_up_runs(self, workspace_id: str, day: float) -> int:
+        """Add the day's runs that are over and not rolled up yet into its totals; returns
+        how many. Each run is marked in the same transaction, so a run is added once however
+        often (and by however many workers) this runs."""
+        r = runs.c
+        async with self._tx() as conn:
+            await self._lock_day(conn, workspace_id, day)
+            marked = await conn.execute(
+                runs.update()
+                .where(
+                    r.workspace_id == workspace_id,
+                    r.created_at >= day,
+                    r.created_at < day + DAY,
+                    r.status.in_(FINISHED),
+                    r.rolled_up == sa.false(),
+                )
+                .values(rolled_up=True)
+                .returning(
+                    r.id,
+                    r.flow_id,
+                    r.flow_name,
+                    r.environment,
+                    r.status,
+                    r.created_at,
+                    r.duration_ms,
+                    r.error,
+                )
+            )
+            added = [dict(row._mapping) for row in marked]
+            if not added:
+                return 0
+            new_rows, new_errors = tally(added)
+            olds = {}
+            for table in (run_totals, run_error_totals):
+                rows = await conn.execute(
+                    sa.select(table).where(table.c.workspace_id == workspace_id, table.c.day == day)
+                )
+                olds[table.name] = [dict(row._mapping) for row in rows]
+                await conn.execute(
+                    table.delete().where(table.c.workspace_id == workspace_id, table.c.day == day)
+                )
+            for table, rows in (
+                (run_totals, merge_tallies(olds["run_totals"], new_rows)),
+                (run_error_totals, merge_errors(olds["run_error_totals"], new_errors)),
+            ):
+                if not rows:
+                    continue
+                columns = [c.name for c in table.columns if c.name not in ("id", "workspace_id")]
+                await conn.execute(
+                    table.insert(),
+                    [
+                        {"workspace_id": workspace_id, **{n: row.get(n) for n in columns}}
+                        for row in rows
+                    ],
+                )
+        return len(added)
+
+    async def roll_up_calls(
+        self, workspace_id: str, before: float, max_days: int | None = None
+    ) -> int:
+        """Add up the model calls of each day before ``before`` (a day's start) that isn't in
+        ``call_totals`` yet, oldest first; returns how many days had calls. The workspace's
+        mark moves on in the same transaction, so a day is added once."""
+        mark = f"calls:{workspace_id}"
+        c = model_calls.c
+        keys = [c[n] for n in CALL_KEYS]
+        done = 0
+        while max_days is None or done < max_days:
+            async with self._tx() as conn:
+                at = await self._mark(conn, mark, lock=True)
+                if at is None:
+                    first = (
+                        await conn.execute(
+                            sa.select(sa.func.min(c.at)).where(c.workspace_id == workspace_id)
+                        )
+                    ).scalar()
+                    start = before if first is None else min(day_start(first), before)
+                    await conn.execute(
+                        sa.text(
+                            "INSERT INTO rollup_marks (name, at) VALUES (:name, :at) "
+                            "ON CONFLICT (name) DO NOTHING"
+                        ),
+                        {"name": mark, "at": start},
+                    )
+                    continue
+                if at >= before:
+                    return done
+                # Skip days with no calls.
+                following = (
+                    await conn.execute(
+                        sa.select(sa.func.min(c.at)).where(
+                            c.workspace_id == workspace_id, c.at >= at
+                        )
+                    )
+                ).scalar()
+                day = before if following is None else max(at, day_start(following))
+                if day >= before:
+                    await conn.execute(
+                        rollup_marks.update().where(rollup_marks.c.name == mark).values(at=before)
+                    )
+                    return done
+                rows = await conn.execute(
+                    sa.select(
+                        *keys,
+                        sa.func.count().label("calls"),
+                        sa.func.sum(sa.case((c.cached == sa.true(), 1), else_=0)).label("cached"),
+                        sa.func.sum(sa.case((c.error.is_not(None), 1), else_=0)).label("errors"),
+                        sa.func.sum(sa.case((c.cost.is_(None), 1), else_=0)).label("unpriced"),
+                        sa.func.coalesce(sa.func.sum(c.input_tokens), 0).label("input_tokens"),
+                        sa.func.coalesce(sa.func.sum(c.output_tokens), 0).label("output_tokens"),
+                        sa.func.coalesce(sa.func.sum(c.cost), 0.0).label("cost"),
+                        sa.func.min(c.at).label("first_at"),
+                        sa.func.max(c.at).label("last_at"),
+                    )
+                    .where(c.workspace_id == workspace_id, c.at >= day, c.at < day + DAY)
+                    .group_by(*keys)
+                )
+                await conn.execute(
+                    call_totals.insert(),
+                    [
+                        {
+                            **dict(row._mapping),
+                            "workspace_id": workspace_id,
+                            "day": day,
+                        }
+                        for row in rows
+                    ],
+                )
+                await conn.execute(
+                    rollup_marks.update().where(rollup_marks.c.name == mark).values(at=day + DAY)
+                )
+                done += 1
+        return done
+
+    async def forget_calls(self, workspace_id: str, before: float, batch: int = 5000) -> int:
+        """Delete the workspace's model calls from before ``before`` that are already in the
+        daily totals (never one that isn't); returns how many."""
+        c = model_calls.c
+        gone = 0
+        while True:
+            async with self._tx() as conn:
+                rolled = await self._mark(conn, f"calls:{workspace_id}")
+                if rolled is None:
+                    return gone
+                upto = min(before, rolled)
+                oldest = (
+                    sa.select(c.id)
+                    .where(c.workspace_id == workspace_id, c.at < upto)
+                    .limit(batch)
+                    .scalar_subquery()
+                )
+                result = await conn.execute(model_calls.delete().where(c.id.in_(oldest)))
+                count = int(result.rowcount or 0)
+            gone += count
+            if count < batch:
+                return gone
+
+    async def claim_upkeep(self, now: float, every: float) -> bool:
+        """Whether this process does the next upkeep pass: one process in ``every`` seconds,
+        however many workers there are."""
+        marks = rollup_marks.c
+        async with self._tx() as conn:
+            claimed = await conn.execute(
+                rollup_marks.update()
+                .where(marks.name == "upkeep", marks.at <= now)
+                .values(at=now + every)
+            )
+            if claimed.rowcount:
+                return True
+            made = await conn.execute(
+                sa.text(
+                    "INSERT INTO rollup_marks (name, at) VALUES ('upkeep', :at) "
+                    "ON CONFLICT (name) DO NOTHING"
+                ),
+                {"at": now + every},
+            )
+            return made.rowcount == 1
 
     async def model_calls_of(self, run_id: str, since: float = 0) -> list[dict[str, Any]]:
         """A run's model calls since ``since``, oldest first."""

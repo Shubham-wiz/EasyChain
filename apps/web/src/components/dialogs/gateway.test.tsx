@@ -19,7 +19,7 @@ const mocked = api as unknown as Record<"gateway" | "saveGateway" | "forgetAnswe
 const status = (scope: string, label: string, extra = {}) => ({ scope, label, budget: null, period: "2026-10", since: 0, until: 0, spent: 0, share: null, ...extra });
 
 const state: GatewayState = {
-  settings: { budgets: { production: { limit: 50, period: "month", alert_at: 0.8, stop: true } }, cache: { scopes: [], hours: 24 }, fallbacks: {}, retries: null, per_second: {}, prices: {} },
+  settings: { budgets: { production: { limit: 50, period: "month", alert_at: 0.8, stop: true } }, cache: { scopes: [], hours: 24 }, fallbacks: {}, retries: null, per_second: {}, prices: {}, keep_calls_days: 365 },
   budgets: [
     status("workspace", "Workspace"),
     status("drafts", "Drafts", { spent: 1.25 }),
@@ -28,6 +28,7 @@ const state: GatewayState = {
     status("production", "Production", { budget: { limit: 50, period: "month", alert_at: 0.8, stop: true }, spent: 42, share: 0.84 }),
   ] as GatewayState["budgets"],
   alerts: [{ budget: "production", period: "2026-10", level: 80, spent: 40.5, amount: 50, at: 1 }],
+  keep_calls: { days: 365, source: "settings", rolled_until: null },
 };
 
 const spending: Spending = {
@@ -70,6 +71,7 @@ describe("Settings → Model gateway", () => {
     fireEvent.change(screen.getByLabelText("Prices: openai:ft:gpt-4.1:acme 1"), { target: { value: "openai:ft:acme" } });
     fireEvent.change(screen.getByLabelText("Prices: 3 / 12 1"), { target: { value: "3 / 12" } });
     fireEvent.change(screen.getByLabelText("Retries"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Keep model calls for days"), { target: { value: "90" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the model gateway" }));
     await waitFor(() => expect(mocked.saveGateway).toHaveBeenCalled());
     expect(mocked.saveGateway.mock.calls[0][0]).toEqual({
@@ -82,7 +84,34 @@ describe("Settings → Model gateway", () => {
       retries: 2,
       per_second: {},
       prices: { "openai:ft:acme": { input: 3, output: 12 } },
+      keep_calls_days: 90,
     });
+  });
+
+  it("keeps model calls a year unless told otherwise, and says when the server decides", async () => {
+    mocked.gateway.mockResolvedValue(state);
+    mocked.spending.mockResolvedValue(spending);
+    mocked.saveGateway.mockResolvedValue(state);
+    render(<GatewaySection />);
+    const days = (await screen.findByLabelText("Keep model calls for days")) as HTMLInputElement;
+    expect(days.value).toBe("365");
+    fireEvent.change(days, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the model gateway" }));
+    await waitFor(() => expect(mocked.saveGateway).toHaveBeenCalled());
+    expect(mocked.saveGateway.mock.calls[0][0].keep_calls_days).toBe(365);
+    fireEvent.change(days, { target: { value: "a while" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the model gateway" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("as a whole number");
+    expect(mocked.saveGateway).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    mocked.gateway.mockResolvedValue({ ...state, settings: { ...state.settings, keep_calls_days: 0 }, keep_calls: { days: 120, source: "environment", rolled_until: null } });
+    render(<GatewaySection />);
+    expect((await screen.findByTestId("keep-calls")).textContent).toContain("The server's environment sets this to 120 days (EASYCHAIN_MODEL_CALLS_DAYS)");
+    expect(screen.queryByLabelText("Keep model calls for days")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save the model gateway" }));
+    await waitFor(() => expect(mocked.saveGateway).toHaveBeenCalledTimes(2));
+    expect(mocked.saveGateway.mock.calls[1][0].keep_calls_days).toBe(0);
   });
 
   it("shows what the server refused", async () => {
