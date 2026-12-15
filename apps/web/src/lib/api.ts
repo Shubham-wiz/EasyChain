@@ -1,5 +1,5 @@
 import type { Proposal, TestCase } from "./copilot";
-import type { AccessKey, Dashboard, TracingSettings, TracingState, EnvironmentId, EnvironmentInfo, GatewaySettings, GatewayState, Spending, SpendingBy, SpendingPeriod, Publication, PublishState, TestRunDetail, TestRunResult, TestRunSummary, TestSetInfo, WorkspaceInfo, ApiKeyInfo, AuditPage, AuthStatus, NetworkSettings, SsoProvider, SsoSettings, Me, NewApiKey, Person, Role, Catalog, CheckResult, ChunkPreview, CompileResult, DataField, FlowListItem, FlowSpec, FlowVersion, ImportedFlow, ImportPreview, InboxItem, Issue, KnowledgeBase, KnowledgeDocument, KnowledgeHit, McpServer, McpSettings, McpTool, NotificationSettings, OpenApiInspection, RunEvent, RunSummary, SandboxSettings, SandboxStatus, SavePoint, SecretInfo, Skill, SkillSummary, Step, TemplateInfo, ThreadInfo, Trigger, TriggerKind } from "./types";
+import type { AccessKey, Dashboard, InstructionsFields, OptimisationDetail, OptimisationSummary, TracingSettings, TracingState, EnvironmentId, EnvironmentInfo, GatewaySettings, GatewayState, Spending, SpendingBy, SpendingPeriod, Publication, PublishState, TestRunDetail, TestRunResult, TestRunSummary, TestSetInfo, WorkspaceInfo, ApiKeyInfo, AuditPage, AuthStatus, NetworkSettings, SsoProvider, SsoSettings, Me, NewApiKey, Person, Role, Catalog, CheckResult, ChunkPreview, CompileResult, DataField, FlowListItem, FlowSpec, FlowVersion, ImportedFlow, ImportPreview, InboxItem, Issue, KnowledgeBase, KnowledgeDocument, KnowledgeHit, McpServer, McpSettings, McpTool, NotificationSettings, OpenApiInspection, RunEvent, RunSummary, SandboxSettings, SandboxStatus, SavePoint, SecretInfo, Skill, SkillSummary, Step, TemplateInfo, ThreadInfo, Trigger, TriggerKind } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -252,6 +252,18 @@ export const api = {
     request<{ id: string; status: string }>(`/api/flows/${encodeURIComponent(flowId)}/test-runs`, { method: "POST", ...json(body) }),
   testRun: (id: string) => request<TestRunDetail>(`/api/test-runs/${encodeURIComponent(id)}`),
   makeBaseline: (id: string) => request<{ baseline: string }>(`/api/test-runs/${encodeURIComponent(id)}/baseline`, { method: "POST" }),
+  /** Improving a step's instructions from the Test Set (6.5). Nothing changes until one is applied. */
+  optimisations: (flowId: string) =>
+    request<{ optimisations: OptimisationSummary[] }>(`/api/flows/${encodeURIComponent(flowId)}/optimisations`).then((r) => r.optimisations),
+  startOptimisation: (flowId: string, body: { step: string; candidates?: number; repeat?: number; hold_out?: number; model?: string; stand_in?: boolean; variables?: Record<string, string> }) =>
+    request<{ id: string; status: string; version_id: string }>(`/api/flows/${encodeURIComponent(flowId)}/optimisations`, { method: "POST", ...json(body) }),
+  optimisation: (id: string) => request<OptimisationDetail>(`/api/optimisations/${encodeURIComponent(id)}`),
+  cancelOptimisation: (id: string) => request<{ status: string }>(`/api/optimisations/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+  applySuggestion: (id: string, candidate: number) =>
+    request<{ applied: number; step: string; fields?: InstructionsFields; version_id?: string; already?: boolean }>(`/api/optimisations/${encodeURIComponent(id)}/apply`, {
+      method: "POST",
+      ...json({ candidate }),
+    }),
   /** Environments and publishing (5.4). */
   environments: () => request<{ environments: EnvironmentInfo[] }>("/api/environments").then((r) => r.environments),
   saveEnvironment: (id: EnvironmentId, body: { models: Record<string, string>; knowledge: Record<string, string> }) =>

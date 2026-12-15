@@ -7,6 +7,7 @@ import type { CaseRunResult, Step, TestSetInfo } from "../../lib/types";
 import { useCan, useRoleNote } from "../../state/auth";
 import { useFlow } from "../../state/flow";
 import { Badge, Button, Input, Locked, Select, Switch, Textarea } from "../ui";
+import { Optimise } from "./Optimise";
 import { TestRuns } from "./TestRuns";
 
 interface InputField {
@@ -458,6 +459,7 @@ export function TestsPanel() {
         </div>
       )}
       {info?.exists && <TestRuns flowId={flowId} disabled={dirty || cases.length === 0} variables={variables} />}
+      <Optimise flowId={flowId} disabled={dirty || cases.length === 0} variables={variables} cases={info?.exists ? cases.length : 0} standIn={standIn} />
     </div>
   );
 }

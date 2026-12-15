@@ -834,6 +834,95 @@ export interface TestRunDetail extends TestRunSummary {
   comparison: { cases: CaseChange[]; better: number; worse: number; same: number; new: number; gone: number; regressions: string[] } | null;
 }
 
+/** Improving a step's instructions from the Test Set (6.5, server/optimise_api.py). */
+export interface OptimiseScore {
+  /** Pass rate on the held-out cases (null when every case was shown to the model). */
+  held_out: number | null;
+  all: number;
+  held_out_passed: number;
+  held_out_total: number;
+  passed: number;
+  total: number;
+  cost: number | null;
+  seconds: number;
+}
+
+export interface InstructionsFields {
+  system?: string;
+  user?: string;
+  examples?: { role: "user" | "assistant"; content: string }[];
+  instructions?: string;
+}
+
+export interface DiffRow {
+  kind: "same" | "changed" | "added" | "removed";
+  before: string | null;
+  after: string | null;
+}
+
+export interface OptimiseCandidate {
+  number: number;
+  rank: number | null;
+  summary: string;
+  fields: InstructionsFields;
+  text: string;
+  diff: DiffRow[];
+  status: "waiting" | "running" | "done";
+  score?: OptimiseScore;
+  verdict?: "better" | "same" | "worse";
+  cases?: TestRunCase[];
+  comparison?: { cases: (CaseChange & { held_out: boolean })[]; better: number; worse: number; same: number };
+}
+
+export interface OptimiseTarget {
+  step: string;
+  asked: string;
+  type: string;
+  name: string;
+}
+
+export type OptimiseStatus = "queued" | "running" | "cancelling" | "done" | "cancelled" | "error";
+
+export interface OptimisationSummary {
+  id: string;
+  flow_id: string;
+  step: string;
+  target: OptimiseTarget | null;
+  version_id: string;
+  status: OptimiseStatus;
+  phase: "baseline" | "suggesting" | "scoring" | "done" | "stopped" | null;
+  settings: { candidates: number; repeat: number; hold_out: number; model: string | null; stand_in: boolean };
+  progress: { done: number; total: number };
+  by: string | null;
+  created_at: number;
+  finished_at: number | null;
+  error: string | null;
+  applied: { candidate: number; by: string | null; at: number; version_id: string } | null;
+  headline: {
+    baseline: OptimiseScore;
+    best: number | null;
+    top: { number: number; score: OptimiseScore; verdict: "better" | "same" | "worse" } | null;
+    candidates: number;
+  } | null;
+}
+
+export interface OptimisationDetail extends OptimisationSummary {
+  results: {
+    target?: OptimiseTarget;
+    original?: { fields: InstructionsFields; text: string };
+    baseline?: { cases: TestRunCase[]; score?: OptimiseScore; test_run_id?: string | null };
+    split?: { shown: string[]; held_out: string[] };
+    notes?: string[];
+    left_out?: string[];
+    model?: string;
+    canned?: boolean;
+    candidates?: OptimiseCandidate[];
+    best?: number | null;
+    spent?: { cost: number | null; case_runs: number };
+    suggestion_cost?: number | null;
+  };
+}
+
 export type EnvironmentId = "dev" | "staging" | "production";
 
 /** A workspace's environment (server/environments_api.py): swaps, and its secrets' names. */

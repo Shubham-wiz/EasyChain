@@ -70,6 +70,8 @@ interface UiState {
   breakpoints: Breakpoints;
   /** The flow whose breakpoints and stand-in setting are loaded. */
   prefsFor: string | null;
+  /** "Improve these instructions" on a step: the Tests tab opens its optimisation panel. */
+  improve: { step: string; at: number } | null;
   setMode: (mode: Mode) => void;
   toggleTheme: () => void;
   select: (ids: string[]) => void;
@@ -89,6 +91,7 @@ interface UiState {
   /** Load the open flow's breakpoints and stand-in setting. */
   loadFlowPrefs: (flowId: string) => void;
   toggleBreakpoint: (step: string, where: "before" | "after") => void;
+  improveInstructions: (step: string) => void;
 }
 
 const initialTheme: Theme =
@@ -109,6 +112,7 @@ export const useUi = create<UiState>()((set, get) => ({
   publishOpen: false,
   breakpoints: { before: [], after: [] },
   prefsFor: null,
+  improve: null,
   setMode: (mode) => {
     persist("easychain.mode", mode);
     set({ mode });
@@ -144,6 +148,7 @@ export const useUi = create<UiState>()((set, get) => ({
   focus: (step, key) => set({ selected: [step], rightTab: "inspect", focusSetting: { step, key, at: Date.now() } }),
   setTriggersOpen: (triggersOpen) => set({ triggersOpen }),
   setPublishOpen: (publishOpen) => set({ publishOpen }),
+  improveInstructions: (step) => set({ rightTab: "tests", improve: { step, at: Date.now() } }),
   loadFlowPrefs: (flowId) => set({ breakpoints: storedBreakpoints(flowId), standIn: storedStandIn(flowId), prefsFor: flowId }),
   toggleBreakpoint: (step, where) => {
     const current = get().breakpoints;

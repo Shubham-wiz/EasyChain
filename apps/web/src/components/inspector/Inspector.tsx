@@ -1,16 +1,18 @@
-import { AlertTriangle, ChevronDown, ChevronRight, CircleAlert, Sparkles, Wrench } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, CircleAlert, Sparkles, Wand2, Wrench } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { applyFix, changesFlow } from "../../lib/fixes";
 import { getStep, helperOf, renameStepId, toIdent, toolOf, updateSettings, updateStep } from "../../lib/spec";
 import type { Issue } from "../../lib/types";
 import { cn, preview } from "../../lib/utils";
 import { useStepInfo } from "../../state/catalog";
+import { useCan } from "../../state/auth";
 import { useCheck } from "../../state/check";
 import { useCopilot } from "../../state/copilot";
 import { useFlow } from "../../state/flow";
 import { useRun } from "../../state/run";
 import { useUi } from "../../state/ui";
 import { colorsFor, iconFor } from "../canvas/stepMeta";
+import { IMPROVABLE } from "../tests/Optimise";
 import { CodeView } from "../CodeView";
 import { Button, Field, Input, Locked, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "../ui";
 import { isVisible, renderControl } from "./fields";
@@ -143,6 +145,8 @@ function StepPanel({ stepId }: { stepId: string }) {
   const compiled = useCheck((s) => s.compiled);
   const [moreOpen, setMoreOpen] = useState(mode === "pro");
   const [tab, setTab] = useState("settings");
+  const canEdit = useCan("editor");
+  const improveInstructions = useUi((s) => s.improveInstructions);
   const formRef = useRef<HTMLDivElement>(null);
   const issues = useMemo(() => allIssues.filter((i) => i.step === stepId), [allIssues, stepId]);
   const agentOf = useFlow((s) => {
@@ -256,6 +260,11 @@ function StepPanel({ stepId }: { stepId: string }) {
         )}
         <IssueList issues={issues} compact askCopilot />
         <StepRunResult stepId={stepId} />
+        {canEdit && IMPROVABLE.has(step.type) && (
+          <Button size="sm" variant="outline" onClick={() => improveInstructions(stepId)}>
+            <Wand2 size={13} /> Improve these instructions
+          </Button>
+        )}
       </div>
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
         <TabsList>
