@@ -181,7 +181,7 @@ class Worker:
 
     async def _workspace_of(self, job: dict[str, Any]) -> tuple[str, Any]:
         """The job's workspace, and its environment (None for drafts and documents)."""
-        if job["action"] == "ingest":
+        if job["action"] in ("ingest", "optimise"):
             return (job.get("payload") or {}).get("workspace") or "default", None
         if job["action"] == "test":
             row = await self.db.get_test_run(job["run_id"]) or {}
@@ -309,8 +309,145 @@ class Worker:
         )
         await db.finish_job(job["id"], self.name, "done")
 
+    async def _optimise(
+        self, job: dict[str, Any], stop: asyncio.Event, lost: asyncio.Event
+    ) -> None:
+        """Improve one step's instructions from its flow's Test Set (queued by the API,
+        optimise.py). What it finds is saved as it goes, so a worker that takes it over carries
+        on; stopping it keeps what it found."""
+        from ..integrations.mcp import connections as mcp_connections
+        from ..optimise import Optimisation, OptimiseError, Settings
+        from ..testsets import run_case
+        from .integrations_api import mcp_setting
+
+        db, hub = self.db, self.hub
+        opt_id = job["run_id"]
+        row = await db.get_optimisation(opt_id)
+        if row is None or row["status"] in ("done", "error", "cancelled"):
+            await db.finish_job(job["id"], self.name, "done")
+            return
+        if job.get("cancel_requested"):
+            await db.update_optimisation(opt_id, status="cancelled", finished_at=time.time())
+            await db.finish_job(job["id"], self.name, "cancelled")
+            return
+        await db.update_optimisation(
+            opt_id, status="running", started_at=row.get("started_at") or time.time()
+        )
+        settings = Settings.from_dict(row["settings"] or {})
+        spec, children = await hub.flow_from_version(row["version_id"])
+        by = (None, row["created_by"]) if row.get("created_by") else None
+        gateway = await policy_for(
+            hub,
+            kind="optimise",
+            run_id=opt_id,
+            flow_id=row["flow_id"],
+            flow_name=spec.name,
+            by=by,
+        )
+        options = {
+            "mcp": mcp_connections(await mcp_setting(db, hub.space.setting("mcp"))),
+            "egress": await self._egress(),
+            "resolve": children.get,
+            "flow_id": row["flow_id"],
+            "redact": hub.space.vault.values() if hub.space.vault is not None else [],
+            "gateway": gateway,
+            # Stopping the optimisation stops the case that is running.
+            "cancel": stop,
+        }
+        sandbox = sandbox_settings(await db.get_setting("sandbox", {}))
+
+        async def run_one(flow: FlowSpec, case: dict[str, Any]) -> Any:
+            return await run_case(
+                flow,
+                case,
+                settings.stand_in,
+                sandbox,
+                judge_model=settings.judge_model,
+                options=options,
+            )
+
+        async def save(state: dict[str, Any], phase: str) -> None:
+            if not lost.is_set():
+                values = {"results": state, "phase": phase}
+                if state.get("total"):
+                    values["total"] = state["total"]
+                await db.update_optimisation(opt_id, **values)
+
+        async def progress(done: int) -> None:
+            if not lost.is_set():
+                await db.update_optimisation(opt_id, done=done)
+
+        async def check_budget() -> None:
+            if gateway.meter is not None:
+                # The meter waits on this loop for the database: ask from another thread.
+                await asyncio.to_thread(gateway.meter.check)
+
+        async def keep_baseline(cases: list[dict[str, Any]]) -> str:
+            from ..testruns import summary
+
+            return await db.keep_test_run(
+                row["flow_id"],
+                row["version_id"],
+                row["cases"] or [],
+                cases,
+                summary(cases),
+                stand_in=settings.stand_in,
+                repeat=settings.repeat,
+                judge_model=settings.judge_model,
+                created_by=row.get("created_by"),
+            )
+
+        work = Optimisation(
+            spec,
+            row["cases"] or [],
+            settings,
+            run_case=run_one,
+            state=row.get("results"),
+            save=save,
+            progress=progress,
+            stopped=lambda: stop.is_set() or lost.is_set(),
+            check_budget=check_budget,
+            keep_baseline=keep_baseline,
+            gateway=gateway,
+            resolve=children.get,
+        )
+        try:
+            outcome = await work.run()
+        except OptimiseError as exc:
+            if lost.is_set():
+                return
+            await db.update_optimisation(
+                opt_id, status="error", error=str(exc), finished_at=time.time()
+            )
+            await db.finish_job(job["id"], self.name, "done")
+            return
+        if lost.is_set():
+            return  # another worker took the job over; it carries on
+        if outcome == "stopped" and job["id"] in self._releasing:
+            # This worker is shutting down: hand the job back so another one carries on.
+            await db.finish_job(job["id"], self.name, "released")
+            workspace = (job.get("payload") or {}).get("workspace") or "default"
+            await db.requeue_optimisation(opt_id, workspace)
+            hub.bus.job_added()
+            return
+        status = "cancelled" if outcome == "stopped" else "done"
+        await db.update_optimisation(opt_id, status=status, finished_at=time.time())
+        await db.finish_job(job["id"], self.name, "cancelled" if status == "cancelled" else "done")
+
     async def _failed(self, job: dict[str, Any]) -> None:
         """The job hit an unexpected problem: the run ends with an error, and says so."""
+        if job["action"] == "optimise":
+            # It says it didn't finish (what it found is kept); a problem that repeats would
+            # repeat for ever.
+            with contextlib.suppress(Exception):
+                await self.db.update_optimisation(
+                    job["run_id"],
+                    status="error",
+                    error="The optimisation hit an unexpected problem. Start it again.",
+                    finished_at=time.time(),
+                )
+            await self.db.finish_job(job["id"], self.name, "failed")
+            return
         if job["action"] == "test":
             # A Test Run says it didn't finish; a problem that repeats would repeat for ever.
             with contextlib.suppress(Exception):
@@ -392,6 +529,9 @@ class Worker:
             return
         if job["action"] == "test":
             await self._test(job, lost)
+            return
+        if job["action"] == "optimise":
+            await self._optimise(job, stop, lost)
             return
         db, hub = self.db, self.hub
         run = await db.get_run(job["run_id"])

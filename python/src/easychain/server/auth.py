@@ -229,6 +229,8 @@ PERMISSIONS: dict[tuple[str, str], str] = {
     ("GET", "/api/flows/{flow_id}/tests"): "viewer",
     ("GET", "/api/flows/{flow_id}/test-runs"): "viewer",
     ("GET", "/api/test-runs/{run_id}"): "viewer",
+    ("GET", "/api/flows/{flow_id}/optimisations"): "viewer",
+    ("GET", "/api/optimisations/{optimisation_id}"): "viewer",
     ("GET", "/api/environments"): "editor",
     ("GET", "/api/gateway"): "editor",
     ("GET", "/api/dashboard"): "viewer",
@@ -275,6 +277,10 @@ PERMISSIONS: dict[tuple[str, str], str] = {
     ("POST", "/api/flows/{flow_id}/tests"): "editor",
     ("PUT", "/api/flows/{flow_id}/tests"): "editor",
     ("POST", "/api/test-runs/{run_id}/baseline"): "editor",
+    # improving instructions from the Test Set: it calls models, and applying edits the flow
+    ("POST", "/api/flows/{flow_id}/optimisations"): "editor",
+    ("POST", "/api/optimisations/{optimisation_id}/cancel"): "editor",
+    ("POST", "/api/optimisations/{optimisation_id}/apply"): "editor",
     # publishing (to production, and its keys, needs an Owner: see the routes)
     ("POST", "/api/flows/{flow_id}/publish"): "editor",
     ("DELETE", "/api/flows/{flow_id}/publish/{environment}"): "editor",

@@ -20,7 +20,7 @@ from .spaces import space_of
 
 PERIODS = ("today", "7d", "30d", "month")
 GROUPS = ("flow", "person", "environment", "model", "run")
-KINDS = {"test_run": "Test Runs", "test_set": "Tests tab"}
+KINDS = {"test_run": "Test Runs", "test_set": "Tests tab", "optimise": "Improving instructions"}
 
 
 def since_of(period: str, now: float | None = None) -> float:

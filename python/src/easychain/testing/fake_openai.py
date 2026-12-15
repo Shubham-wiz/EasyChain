@@ -7,6 +7,8 @@ unchanged, and serves sample web pages under ``/pages/<name>``. Point
 rejected, to test error handling; a model whose name ends in ``-down`` always answers 503, to
 test fallbacks). Replies come from the stand-in AI;
 ``POST /__script`` with a list of turns scripts them (see ``standin.Script``).
+``POST /__script`` with ``{"turns": [...], "when": "some text"}`` scripts only the requests
+whose messages contain that text (one model call among a run's others, say), as plain replies.
 
     python -m easychain.testing.fake_openai --port 8765
 """
@@ -111,6 +113,8 @@ PAGES.update(
 requests_log: list[dict[str, Any]] = []
 # Scripted turns for the next requests (POST /__script).
 script = Script()
+# Scripted replies for requests whose messages contain a text (POST /__script with "when").
+scoped: dict[str, Script] = {}
 # Side effects received at /effects: every attempt, and the ones that took effect.
 effects: dict[str, list[dict[str, Any]]] = {"calls": [], "applied": []}
 
@@ -197,6 +201,12 @@ def fake_message(body: dict[str, Any]) -> dict[str, Any]:
     """The assistant message for a chat completion request: text, tool calls or JSON."""
     model = body.get("model", "gpt-4o-mini")
     messages = _to_messages(body.get("messages", []))
+    said = " ".join(str(m.text) for m in messages)
+    for when, turns in scoped.items():
+        if when in said and turns:
+            turn = turns.next()
+            text = turn if isinstance(turn, str) else json.dumps(turn)
+            return {"role": "assistant", "content": text}
     tools = body.get("tools") or None
     if model == STAND_IN_MODEL and tools:
         tools = [_plain_schema(tool) for tool in tools]
@@ -280,7 +290,12 @@ class _Handler(BaseHTTPRequestHandler):
             self._effect(body)
             return
         if self.path.startswith("/__script"):
-            script.turns[:] = list(body if isinstance(body, list) else body.get("turns", []))
+            turns = list(body if isinstance(body, list) else body.get("turns", []))
+            when = body.get("when") if isinstance(body, dict) else None
+            if when:
+                scoped[str(when)] = Script(turns)
+            else:
+                script.turns[:] = turns
             self._send(200, b'{"ok": true}')
             return
         if self.path.rstrip("/").endswith("/embeddings"):
@@ -431,6 +446,7 @@ class FakeOpenAI:
         if self.reset:
             requests_log.clear()
             script.turns.clear()
+            scoped.clear()
             effects["calls"].clear()
             effects["applied"].clear()
         self.thread.start()

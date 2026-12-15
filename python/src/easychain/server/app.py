@@ -75,6 +75,7 @@ from .knowledge_api import CUT_OFF, add_knowledge_routes, use_database
 from .listen import listen
 from .network import add_network_routes
 from .observe_api import add_observe_routes
+from .optimise_api import add_optimise_routes
 from .publish_api import add_publish_routes
 from .secrets import SecretStore, VaultLocked, masked, unmasked
 from .spaces import Space, Spaces, in_workspace
@@ -301,6 +302,7 @@ def create_app(
     add_sso_routes(app)
     add_testset_routes(app)
     add_testrun_routes(app)
+    add_optimise_routes(app)
     add_environment_routes(app)
     add_publish_routes(app)
     add_gateway_routes(app)

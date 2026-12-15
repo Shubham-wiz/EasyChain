@@ -361,7 +361,7 @@ async def policy_for(
     environment: str | None = None,
     by: tuple[str | None, str] | None = None,
 ) -> GatewayPolicy:
-    """The gateway policy of a run (``kind``: run, test_run, test_set or copilot) in the
+    """The gateway policy of a run (``kind``: run, test_run, test_set, optimise or copilot) in the
     workspace of the work in hand."""
     db, space = hub.db, hub.space
     saved = await load(db, space)

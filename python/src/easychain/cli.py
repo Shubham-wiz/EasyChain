@@ -928,6 +928,118 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0 if evaluation.ok else 1
 
 
+def cmd_optimise(args: argparse.Namespace) -> int:
+    """Suggest better instructions for one step from its Test Set, scored (docs/optimise.md).
+    Nothing is changed: the suggestions are printed, best first, each with its diff."""
+    import yaml
+
+    from .optimise import (
+        MAX_CANDIDATES,
+        MAX_HOLD_OUT,
+        MAX_REPEAT,
+        Optimisation,
+        OptimiseError,
+        Settings,
+        find_target,
+        format_results,
+        suggestion_model,
+        too_big,
+    )
+    from .templates.samples import ensure_sample_knowledge, ensure_samples
+    from .testsets import _substitute, read_test_set, run_case
+
+    if not 1 <= args.candidates <= MAX_CANDIDATES:
+        _err(f"--candidates is from 1 to {MAX_CANDIDATES}.")
+        return 2
+    if not 1 <= args.repeat <= MAX_REPEAT:
+        _err(f"--repeat is from 1 to {MAX_REPEAT}.")
+        return 2
+    if not 0 <= args.hold_out <= MAX_HOLD_OUT:
+        _err(f"--hold-out is from 0 to {MAX_HOLD_OUT}.")
+        return 2
+    spec = _load(args.file)
+    flow_path = Path(args.file)
+    tests = (
+        Path(args.tests) if args.tests else flow_path.with_name(f"{_flow_id(args.file)}.tests.yaml")
+    )
+    if not tests.exists():
+        _err(f"No Test Set at {tests}. Give one with --tests, or add cases next to the flow.")
+        return 2
+    try:
+        data = read_test_set(tests, flow_path.name)
+    except (ValueError, yaml.YAMLError) as exc:
+        _err(str(exc))
+        return 2
+    variables = dict(v.split("=", 1) for v in args.var or [])
+    cases = _substitute(data["cases"], variables)
+    if not cases:
+        _err(f"{tests.name} has no cases: the suggestions are scored on them. Add some first.")
+        return 2
+    try:
+        target = find_target(spec, args.step)
+    except OptimiseError as exc:
+        _err(str(exc))
+        return 2
+    if problem := too_big(len(cases), args.candidates, args.repeat):
+        _err(problem)
+        return 2
+    stand_in = _stand_in(args)
+    if stand_in is None:
+        stand_in = bool(data.get("stand_in"))
+    settings = Settings(
+        step=args.step,
+        candidates=args.candidates,
+        repeat=args.repeat,
+        hold_out=args.hold_out,
+        model=suggestion_model(args.suggest_with or args.model, stand_in),
+        stand_in=stand_in,
+        judge_model=data.get("judge_model"),
+    )
+    ensure_samples()
+    if any(
+        st.type == "knowledge_search" and st.settings.knowledge_base == "help_centre"
+        for st in spec.steps
+    ):
+        ensure_sample_knowledge()
+    sandbox = _sandbox(args)
+
+    async def run_one(flow: Any, case: dict[str, Any]) -> Any:
+        return await run_case(flow, case, stand_in, sandbox, judge_model=settings.judge_model)
+
+    async def progress(done: int) -> None:
+        print(f"\r  {done}/{work.total} case runs", end="", file=sys.stderr, flush=True)
+
+    work = Optimisation(
+        spec,
+        cases,
+        settings,
+        run_case=run_one,
+        progress=progress,
+        resolve=file_resolver(args.file),
+    )
+    print(f"Improving “{target.name}” ({target.step}) in {flow_path.name} with {tests.name}.")
+    try:
+        with _models(args):
+            _platform.run(work.run())
+    except OptimiseError as exc:
+        print(file=sys.stderr)
+        _err(str(exc))
+        return 1
+    print(file=sys.stderr)
+    print(format_results(work.state))
+    if args.json:
+        Path(args.json).write_text(
+            json.dumps(work.state, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+    print(
+        "\nNothing was changed. Copy the suggestion you want into the step, or apply it in the "
+        "app (the Tests tab), where it can be undone."
+    )
+    return 0
+
+
 def cmd_publish(args: argparse.Namespace) -> int:
     """Publish a flow on a server, from CI: staging after a passing Test Run there."""
     import httpx
@@ -1184,6 +1296,48 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", help="write the results here as JSON")
     p.add_argument("--sandbox", choices=["auto", "docker", "off"], help="where Code steps run")
     p.set_defaults(func=cmd_eval)
+
+    p = sub.add_parser(
+        "optimise",
+        help="suggest better instructions for a step from its Test Set, scored (changes nothing)",
+    )
+    p.add_argument("file", metavar="FLOW", help="a flow file (*.flow.yaml)")
+    p.add_argument(
+        "--step",
+        required=True,
+        help="the Instructions, AI Model or Agent step whose instructions to improve (its id)",
+    )
+    p.add_argument("--tests", help="the Test Set (default: <flow id>.tests.yaml next to the flow)")
+    p.add_argument("--candidates", type=int, default=3, help="how many suggestions (1-5)")
+    p.add_argument("--repeat", type=int, default=1, help="run each case this many times (1-10)")
+    p.add_argument(
+        "--hold-out",
+        type=float,
+        default=0.5,
+        help="the share of cases kept from the model to score its suggestions (0-0.8; 0 shows "
+        "it every case, which flatters the scores)",
+    )
+    p.add_argument("--var", action="append", metavar="NAME=VALUE")
+    which = p.add_mutually_exclusive_group()
+    which.add_argument("--stand-in", action="store_true", help="run the cases with the stand-in AI")
+    which.add_argument(
+        "--real-model", action="store_true", help="run the cases with the flow's real models"
+    )
+    p.add_argument(
+        "--model",
+        metavar="PROVIDER:MODEL",
+        help="use this model for every AI step, and to write the suggestions (e.g. a local one: "
+        "ollama:qwen2.5:7b; implies --real-model)",
+    )
+    p.add_argument(
+        "--suggest-with",
+        metavar="PROVIDER:MODEL",
+        help="the model that writes the suggestions (default: --model, else the copilot's: the "
+        "first with a key; stand-in for the stand-in's examples)",
+    )
+    p.add_argument("--json", help="write the results here as JSON")
+    p.add_argument("--sandbox", choices=["auto", "docker", "off"], help="where Code steps run")
+    p.set_defaults(func=cmd_optimise)
 
     p = sub.add_parser(
         "publish", help="publish a flow on a server (staging after a passing Test Run there)"

@@ -311,6 +311,41 @@ test_runs = sa.Table(
     sa.Column("environment", sa.String(20), nullable=True),
 )
 
+# ── optimisations (Phase 6.5, migration 0011) ───────────────────────────────
+
+# Better instructions for one step, from its flow's Test Set (optimise.py): the current text's
+# Test Run, a model's rewrites, and each rewrite's Test Run, on a worker (an "optimise" job).
+optimisations = sa.Table(
+    "optimisations",
+    metadata,
+    sa.Column("id", sa.String(40), primary_key=True),
+    sa.Column("workspace_id", sa.String(40), index=True),
+    sa.Column("flow_id", sa.String(100), index=True),
+    # the step the person picked (optimise.Target says whose text changes)
+    sa.Column("step_id", sa.String(100)),
+    sa.Column("version_id", sa.String(40)),
+    # queued, running, cancelling, done, cancelled, error
+    sa.Column("status", sa.String(20)),
+    # what was asked (optimise.Settings)
+    sa.Column("settings", sa.JSON),
+    # the cases as they were when it started
+    sa.Column("cases", sa.JSON),
+    # baseline, suggesting, scoring, done (or stopped)
+    sa.Column("phase", sa.String(20), nullable=True),
+    # case runs finished so far, of how many
+    sa.Column("done", sa.Integer),
+    sa.Column("total", sa.Integer),
+    # what it found so far (optimise.Optimisation.state)
+    sa.Column("results", sa.JSON, nullable=True),
+    # which suggestion was applied, by whom and when
+    sa.Column("applied", sa.JSON, nullable=True),
+    sa.Column("created_by", sa.String(200), nullable=True),
+    sa.Column("error", sa.Text, nullable=True),
+    sa.Column("created_at", sa.Float),
+    sa.Column("started_at", sa.Float, nullable=True),
+    sa.Column("finished_at", sa.Float, nullable=True),
+)
+
 # ── publishing (Phase 5.4, migration 0008) ──────────────────────────────────
 
 # Which flow version is published to which environment; the one in force has no retired_at.
@@ -375,7 +410,7 @@ model_calls = sa.Table(
     ),
     sa.Column("at", sa.Float),
     sa.Column("workspace_id", sa.String(40)),
-    # run, test_run, test_set or copilot
+    # run, test_run, test_set, optimise or copilot
     sa.Column("kind", sa.String(20)),
     sa.Column("run_id", sa.String(40), nullable=True, index=True),
     sa.Column("flow_id", sa.String(100), nullable=True),
@@ -1244,6 +1279,176 @@ class Database:
         )
         async with self.reader.connect() as conn:
             return _row((await conn.execute(query.limit(1))).first())
+
+    async def keep_test_run(
+        self,
+        flow_id: str,
+        version_id: str,
+        cases: list[dict[str, Any]],
+        results: list[dict[str, Any]],
+        run_summary: dict[str, Any],
+        *,
+        stand_in: bool,
+        repeat: int,
+        judge_model: str | None = None,
+        created_by: str | None = None,
+    ) -> str:
+        """Keep a Test Run that already ran (an optimisation's run of the current text), so it
+        shows with the flow's other kept Test Runs."""
+        run_id = new_id()
+        now = time.time()
+        async with self._tx() as conn:
+            await conn.execute(
+                test_runs.insert().values(
+                    id=run_id,
+                    workspace_id=context.current(),
+                    flow_id=flow_id,
+                    version_id=version_id,
+                    status="done",
+                    stand_in=stand_in,
+                    repeat=repeat,
+                    judge_model=judge_model,
+                    cases=cases,
+                    done=len(cases) * repeat,
+                    results=results,
+                    summary=run_summary,
+                    baseline=False,
+                    created_by=created_by,
+                    created_at=now,
+                    started_at=now,
+                    finished_at=now,
+                )
+            )
+        return run_id
+
+    # ── optimisations (Phase 6.5, migration 0011) ────────────────────────────
+
+    async def create_optimisation(
+        self,
+        flow_id: str,
+        step_id: str,
+        version_id: str,
+        cases: list[dict[str, Any]],
+        settings: dict[str, Any],
+        *,
+        total: int,
+        created_by: str | None = None,
+    ) -> str:
+        """Keep an optimisation and queue it for a worker (an ``optimise`` job)."""
+        opt_id = new_id()
+        now = time.time()
+        workspace = context.current()
+        async with self._tx() as conn:
+            await conn.execute(
+                optimisations.insert().values(
+                    id=opt_id,
+                    workspace_id=workspace,
+                    flow_id=flow_id,
+                    step_id=step_id,
+                    version_id=version_id,
+                    status="queued",
+                    settings=settings,
+                    cases=cases,
+                    done=0,
+                    total=total,
+                    created_by=created_by,
+                    created_at=now,
+                )
+            )
+            await self._enqueue(
+                conn,
+                opt_id,
+                "optimise",
+                {"workspace": workspace},
+                f"optimise:{opt_id}",
+                None,
+                None,
+                now,
+            )
+        return opt_id
+
+    async def requeue_optimisation(self, opt_id: str, workspace: str) -> int:
+        """Queue an optimisation again (its worker is stopping): the next one carries on."""
+        async with self._tx() as conn:
+            return await self._enqueue(
+                conn,
+                opt_id,
+                "optimise",
+                {"workspace": workspace},
+                f"optimise:{opt_id}",
+                None,
+                None,
+                time.time(),
+            )
+
+    async def get_optimisation(self, opt_id: str) -> dict[str, Any] | None:
+        async with self.reader.connect() as conn:
+            row = (
+                await conn.execute(sa.select(optimisations).where(optimisations.c.id == opt_id))
+            ).first()
+            return _row(row)
+
+    async def list_optimisations(self, flow_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        """The workspace's optimisations of a flow, newest first (without their cases)."""
+        cols = [c for c in optimisations.c if c.name != "cases"]
+        query = (
+            sa.select(*cols)
+            .where(
+                optimisations.c.flow_id == flow_id,
+                optimisations.c.workspace_id == context.current(),
+            )
+            .order_by(optimisations.c.created_at.desc())
+            .limit(limit)
+        )
+        async with self.reader.connect() as conn:
+            return [dict(r._mapping) for r in await conn.execute(query)]
+
+    async def update_optimisation(self, opt_id: str, **values: Any) -> None:
+        async with self._tx() as conn:
+            await conn.execute(
+                optimisations.update().where(optimisations.c.id == opt_id).values(**values)
+            )
+
+    async def cancel_optimisation(self, opt_id: str) -> str:
+        """Stop an optimisation: a queued one stops now; a running one is told to stop (its
+        worker keeps what it found). Returns its status; a finished one is left as it is."""
+        now = time.time()
+        async with self._tx() as conn:
+            status = (
+                await conn.execute(
+                    sa.select(optimisations.c.status).where(optimisations.c.id == opt_id)
+                )
+            ).scalar()
+            if status is None or status in ("done", "cancelled", "error"):
+                return str(status or "cancelled")
+            dropped = (
+                await conn.execute(
+                    jobs.update()
+                    .where(jobs.c.run_id == opt_id, jobs.c.status == "queued")
+                    .values(status="cancelled", finished_at=now)
+                    .returning(jobs.c.id)
+                )
+            ).first()
+            leased = (
+                await conn.execute(
+                    jobs.update()
+                    .where(jobs.c.run_id == opt_id, jobs.c.status == "leased")
+                    .values(cancel_requested=True)
+                    .returning(jobs.c.id)
+                )
+            ).first()
+            new = "cancelling" if leased is not None else "cancelled"
+            if dropped is None and leased is None and status == "running":
+                # Its worker is finishing it (another process): it says how it ended.
+                return str(status)
+            values: dict[str, Any] = {"status": new}
+            if new == "cancelled":
+                values["finished_at"] = now
+            await conn.execute(
+                optimisations.update().where(optimisations.c.id == opt_id).values(**values)
+            )
+            await self._wake(conn, JOBS_CHANNEL)
+            return new
 
     # ── publishing (Phase 5.4, migration 0008) ───────────────────────────────
 
