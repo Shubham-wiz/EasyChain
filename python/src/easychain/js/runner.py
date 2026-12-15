@@ -354,10 +354,14 @@ class JsFlow:
 
         usage, cost = self._usage((end or {}).get("usage") or [])
         if end is None or end.get("t") == "error":
-            error = end or {
-                "name": "Error",
-                "message": "The LangGraph.js run ended without a result.",
-            }
+            error = (
+                end
+                or failure
+                or {
+                    "name": "Error",
+                    "message": "The LangGraph.js run ended without a result.",
+                }
+            )
             failed = failed_step
             info = self._error(error, failed)
             if failed:

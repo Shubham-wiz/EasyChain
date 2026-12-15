@@ -65,6 +65,11 @@ the shape `langchain-mcp-adapters` takes:
 }
 ```
 
+## In the LangGraph.js export
+
+MCP tool steps aren't in the [LangGraph.js export](../export-js.md) yet: a check says so before
+you export. Export the flow as Python, or call the service with a Web request step.
+
 ## Errors you might see
 
 | Message | What to do |

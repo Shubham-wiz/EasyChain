@@ -189,7 +189,12 @@ change what an old run says.
 easychain test support-bot.tests.yaml               # as the file says (stand_in: true)
 easychain test support-bot.tests.yaml --real-model  # with the flow's real models
 easychain test web.tests.yaml --var base_url=http://127.0.0.1:8765
+easychain test support-bot.tests.yaml --target js   # against the LangGraph.js export
 ```
+
+`--target js` runs the same cases against the flow's [LangGraph.js export](export-js.md), in
+Node.js (22 or newer), with the same inputs, answers, scripted turns and checks; the stand-in
+AI answers it exactly as it answers the Python.
 
 Each case shows ✓ or ✗, what failed, and (with –) what was skipped. The exit code is 0 only
 when every case passed. For CI, `easychain eval` compares the run with a baseline instead, so

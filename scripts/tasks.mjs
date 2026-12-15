@@ -149,7 +149,8 @@ const tasks = {
     uv("run", "easychain", "schema", "-o", join("..", "spec", "flow.schema.json"));
   },
   golden() {
-    uvEnv({ UPDATE_GOLDEN: "1" }, "run", "pytest", join("tests", "test_compiler_golden.py"));
+    // The Python (expected/) and the LangGraph.js TypeScript (expected_ts/).
+    uvEnv({ UPDATE_GOLDEN: "1" }, "run", "pytest", join("tests", "test_compiler_golden.py"), join("tests", "test_compiler_ts.py"));
   },
   docker() {
     run("docker", ["compose", "up", "--build"]);

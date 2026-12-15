@@ -15,7 +15,7 @@
  * Command({ resume: ... })`.
  */
 
-import { createInterface } from "node:readline/promises";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import type { StructuredTool } from "@langchain/core/tools";
@@ -503,8 +503,14 @@ async function askInTerminal(request: Record<string, any>, ask: (question: strin
 async function main(): Promise<void> {
   const app = buildGraph({ checkpointer: new MemorySaver() });
   const config = { configurable: { thread_id: "terminal" } };
-  const terminal = createInterface({ input: process.stdin, output: process.stdout });
-  const ask = (question: string) => terminal.question(question);
+  // Answers come one per line: typed, or piped in (nothing more to read: an empty one).
+  const terminal = createInterface({ input: process.stdin });
+  const lines = terminal[Symbol.asyncIterator]();
+  const ask = async (question: string) => {
+    process.stdout.write(question);
+    const next = await lines.next();
+    return next.done ? "" : String(next.value);
+  };
   const example = { topic: "Sea otters", audience: "school children" };
   const inputs = process.argv[2] ? JSON.parse(process.argv[2]) : example;
   let result: any = await app.invoke(inputs, config);

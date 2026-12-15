@@ -34,6 +34,26 @@ def run(data):
           return {"word_count": len(words)}
 ```
 
+## JavaScript, for the LangGraph.js export
+
+Easy Chain runs the Python. To [export the flow as LangGraph.js](../export-js.md), give the step
+the same function in JavaScript under **JavaScript (for the LangGraph.js export)** (*More
+options*; `code_js` in the flow file). It reads the same Flow Data and returns the same fields:
+
+```yaml
+    code_js: |
+      function run(data) {
+        // Count the words on the page.
+        const words = (data.page ?? "").split(/\s+/).filter(Boolean);
+        return { word_count: words.length };
+      }
+```
+
+`run` may be `async`, and the code may import Node's own modules
+(`import { crc32 } from "node:zlib";`). The export puts it in its own file,
+`src/code/<step>.js`. Without it, a JavaScript export stops with a check that says so; the
+Python export doesn't need it. "Run it at most once" applies to the JavaScript too.
+
 ## Side effects: run it at most once
 
 Turn on **Run it at most once** (*More options*) when the code changes something elsewhere

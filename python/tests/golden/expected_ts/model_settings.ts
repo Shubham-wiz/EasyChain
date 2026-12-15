@@ -56,12 +56,7 @@ export async function openai(data: FlowState): Promise<FlowUpdate> {
     temperature: 0.7,
     maxTokens: 300,
     reasoning: { effort: "low" },
-    stop: [
-      `
-  
-    `,
-      "END",
-    ],
+    stop: ["\n\n", "END"],
     timeout: 20000,
     maxRetries: 1,
   });

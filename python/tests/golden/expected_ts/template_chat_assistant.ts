@@ -10,7 +10,7 @@
  * The compiled graph is `graph`; call `buildGraph({ checkpointer })` to keep Save Points.
  */
 
-import { createInterface } from "node:readline/promises";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import type { BaseMessage, BaseMessageLike } from "@langchain/core/messages";
 import { ChatPromptTemplate, MessagesPlaceholder } from "@langchain/core/prompts";
@@ -113,11 +113,17 @@ export const graph = buildGraph();
 async function main(): Promise<void> {
   const app = buildGraph({ checkpointer: new MemorySaver() });
   const config = { configurable: { thread_id: "terminal" } };
-  const terminal = createInterface({ input: process.stdin, output: process.stdout });
-  const ask = (question: string) => terminal.question(question);
+  // Answers come one per line: typed, or piped in (nothing more to read: an empty one).
+  const terminal = createInterface({ input: process.stdin });
+  const lines = terminal[Symbol.asyncIterator]();
+  const ask = async (question: string) => {
+    process.stdout.write(question);
+    const next = await lines.next();
+    return next.done ? "" : String(next.value);
+  };
   // Chat in the terminal. Save Points keep the conversation between turns.
   for (;;) {
-    const text = (await ask("you> ").catch(() => "")).trim();
+    const text = (await ask("you> ")).trim();
     if (!text) break;
     let result: any = await app.invoke({ messages: [{ role: "user", content: text }] }, config);
     console.log("ai>", result.messages.at(-1)?.text);

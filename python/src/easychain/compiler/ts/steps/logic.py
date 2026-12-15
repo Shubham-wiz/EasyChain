@@ -139,7 +139,7 @@ def _emit_ai(step: Any, ctx: TsContext, fn: str, route: str) -> TsStepCode:
     labels = [e.label for e in s.exits]
     consts = (
         f"export const {exits_const} = {ts_literal(labels)};\n"
-        f"export const {guide_const} = {ts_str(chr(10).join(lines))};"
+        f"export const {guide_const} = {ts_str(chr(10).join(lines), multiline=True)};"
     )
     # Flow Data in the guidance ({field}) is filled in at each visit (a supervisor in a loop
     # sees what the specialists added).

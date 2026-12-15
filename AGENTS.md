@@ -37,7 +37,9 @@ phase has a **"Done when"**. Its scope is summarised in
 python/                    the product: compiler, runtime, API server, workers, CLI (uv, Python 3.12)
   src/easychain/spec/      Pydantic models of the flow spec, YAML I/O, JSON Schema
   src/easychain/steps/     one handler per step type: form, reads/writes, checks, code emitter
-  src/easychain/compiler/  analysis → validate → codegen, producing LangGraph Python source
+  src/easychain/compiler/  analysis → validate → codegen, producing LangGraph Python source;
+                           compiler/ts/ writes the same flow as LangGraph.js (TypeScript)
+  src/easychain/js/        runs a LangGraph.js export in Node.js for Test Sets (--target js)
   src/easychain/runtime/   load compiled modules, checkpointer/store resources, model gateway,
                            stand-in AI (tool calls, JSON replies, scripts), stream_run
   src/easychain/knowledge/ Knowledge Bases: loaders, splitting, embeddings, storage, hybrid
@@ -72,7 +74,7 @@ pnpm test           # pytest (+coverage) + web unit tests + client tests
 pnpm lint           # ruff check + ruff format --check + tsc (web, client)
 pnpm e2e            # builds the web app, runs Playwright against the real app
 pnpm schema         # regenerate spec/flow.schema.json after changing spec/models.py
-pnpm golden         # regenerate compiler golden files; review the diff
+pnpm golden         # regenerate compiler golden files (Python and TypeScript); review the diff
 ```
 
 These tasks live in `scripts/tasks.mjs` and work on Windows, macOS and Linux; `make <task>`

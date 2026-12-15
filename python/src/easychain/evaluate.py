@@ -67,8 +67,10 @@ async def run_evaluation(
     repeat: int = 1,
     budget: float | None = None,
     sandbox: Any = None,
+    target: str = "python",
 ) -> Evaluation:
-    """Run every case ``repeat`` times (stopping once ``budget`` dollars are spent)."""
+    """Run every case ``repeat`` times (stopping once ``budget`` dollars are spent).
+    ``target`` "js" runs the flow's LangGraph.js export (in Node.js) instead of the Python."""
     from .spec import load_spec
     from .templates.samples import ensure_sample_knowledge, ensure_samples
 
@@ -87,19 +89,35 @@ async def run_evaluation(
     spent = 0.0
     cases: list[dict[str, Any]] = []
     not_run: list[str] = []
-    for case in data.get("cases") or []:
-        name = str(case.get("name") or "case")
-        if budget is not None and spent >= budget:
-            not_run.append(name)
-            continue
-        runs = []
-        for _ in range(max(1, repeat)):
-            result = await run_case(
-                spec, case, stand_in, sandbox, judge_model=data.get("judge_model")
-            )
-            runs.append(result.to_dict())
-            spent += result.metrics.get("cost") or 0.0
-        cases.append(case_summary(name, runs))
+    js: Any = None
+    if target == "js":
+        from .js import JsTarget
+        from .testsets import spec_id
+
+        js = JsTarget(spec, stand_in=stand_in, flow_id=spec_id(path, data))
+        await js.__aenter__()
+    try:
+        for case in data.get("cases") or []:
+            name = str(case.get("name") or "case")
+            if budget is not None and spent >= budget:
+                not_run.append(name)
+                continue
+            runs = []
+            for _ in range(max(1, repeat)):
+                result = await run_case(
+                    spec,
+                    case,
+                    stand_in,
+                    sandbox,
+                    judge_model=data.get("judge_model"),
+                    runner=js.run if js else None,
+                )
+                runs.append(result.to_dict())
+                spent += result.metrics.get("cost") or 0.0
+            cases.append(case_summary(name, runs))
+    finally:
+        if js is not None:
+            await js.__aexit__(None, None, None)
     return Evaluation(
         test_set=path.name,
         flow=str(data["flow"]),

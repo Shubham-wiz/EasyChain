@@ -458,7 +458,11 @@ def test_strings_and_literals():
     assert ts_str("plain") == '"plain"'
     assert ts_str('{"a": 1}') == "'{\"a\": 1}'"
     assert ts_str('it\'s "quoted"') == "'it\\'s \"quoted\"'"
-    assert ts_str("two\nlines with `ticks` and ${x}") == "`two\nlines with \\`ticks\\` and \\${x}`"
+    assert ts_str("two\nlines") == '"two\\nlines"'
+    assert (
+        ts_str("two\nlines with `ticks` and ${x}", multiline=True)
+        == "`two\nlines with \\`ticks\\` and \\${x}`"
+    )
     assert (
         ts_literal({"a": 1.0, "b c": [True, None], "d": 2.5})
         == '{ a: 1, "b c": [true, null], d: 2.5 }'
@@ -511,3 +515,70 @@ def test_imports_are_grouped_and_names_are_unique():
     assert names.claim("fresh") == "fresh"
     names.reserve("taken")
     assert names.used("taken")
+
+
+def test_database_queries_with_values_and_more_knowledge_settings():
+    spec = make_spec(
+        [
+            input_step("country", "question"),
+            {
+                "id": "count",
+                "type": "sql_query",
+                "settings": {
+                    "connection": "postgresql://reader@db/shop",
+                    "query": "SELECT count(*) AS n FROM customers WHERE country = '{country}'",
+                    "read_only": False,
+                    "max_rows": 5,
+                },
+            },
+            {
+                "id": "all_rows",
+                "type": "sql_query",
+                "settings": {"connection": "sqlite:///x.db", "query": "SELECT 1", "max_rows": 7},
+            },
+            {
+                "id": "search",
+                "type": "knowledge_search",
+                "settings": {
+                    "knowledge_base": "kb",
+                    "query": "question",
+                    "mode": "words",
+                    "rerank_model": "openai:gpt-4o-mini",
+                    "embedding_model": "ollama:nomic-embed-text",
+                },
+            },
+            {
+                "id": "trim",
+                "type": "memory",
+                "settings": {"action": "trim", "messages": "history", "keep": 4},
+            },
+            {
+                "id": "recall",
+                "type": "memory",
+                "settings": {"action": "recall", "text": "question"},
+            },
+            output_step("rows", "context", "memories"),
+        ],
+        [
+            ("input", "count"),
+            ("count", "all_rows"),
+            ("all_rows", "search"),
+            ("search", "trim"),
+            ("trim", "recall"),
+            ("recall", "output"),
+        ],
+        data=[{"name": "history", "type": "messages"}],
+    )
+    compiled = compile_flow_ts(spec, allow_errors=True)
+    source = compiled.source
+    assert (
+        'export const COUNT_SQL = "SELECT count(*) AS n FROM customers WHERE country = :country";'
+        in source
+    )
+    assert "{ country: data.country }," in source and "readOnly: false" in source
+    assert 'await runSql("sqlite:///x.db", ALL_ROWS_SQL, {}, { maxRows: 7 })' in source
+    assert 'mode: "words"' in source and "rerankPassages(" in source
+    assert 'new OllamaEmbeddings({ model: "nomic-embed-text" })' in source
+    assert compiled.dependencies["@langchain/ollama"] and compiled.dependencies["pg"]
+    assert "const recent = messages.slice(-4);" in source
+    assert 'await recallFacts(memoryNamespace(), String(data.question || ""), 5)' in source

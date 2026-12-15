@@ -112,3 +112,9 @@ result = agent.invoke(
 
 Each Helper is a function that returns its `SubAgent` spec. The exported project needs
 `deepagents` (it is in its `requirements.txt`).
+
+## In the LangGraph.js export
+
+The [LangGraph.js export](../export-js.md) uses `createDeepAgent` from `deepagents`, the
+JavaScript package of the same library, with the same to-do list, file tools (all but
+`execute`), Helpers as sub-agents, skills in its files and files kept in Flow Data.

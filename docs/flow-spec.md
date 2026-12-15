@@ -206,4 +206,8 @@ connections:
 easychain run hello.flow.yaml -i question="What is LangGraph?"
 easychain compile hello.flow.yaml        # print the LangGraph code
 easychain export hello.flow.yaml -o out/ # standalone project
+easychain export hello.flow.yaml --target js -o out-js/  # as LangGraph.js (TypeScript)
 ```
+
+The same flow can be exported as LangGraph.js; a Code step then also needs its JavaScript
+(`code_js`). See [export-js.md](export-js.md).

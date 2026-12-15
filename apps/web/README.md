@@ -52,8 +52,9 @@ src/
                         the reply format builder, Knowledge/SQL/MCP pickers, flow settings and Flow Data
     run/                run panel: form or chat, live trace, tool calls, citations, answers to
                         Ask a Human and tool approvals, Save Points and time travel
-    dialogs/            Import a flow (ImportFlowDialog), Settings (keys and providers, MCP servers, notifications), export,
-                        triggers, Import an API
+    dialogs/            Import a flow (ImportFlowDialog), Settings (keys and providers, MCP
+                        servers, notifications), export (Python or LangGraph.js, with the
+                        JavaScript checks), triggers, Import an API
   state/                Zustand stores (below)
   lib/
     spec.ts             pure flow-editing helpers (spec → new spec): add, connect (with a reason

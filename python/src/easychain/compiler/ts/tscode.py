@@ -115,9 +115,11 @@ def pascal(name: str) -> str:
     return "".join(p[:1].upper() + p[1:] for p in name.split("_") if p)
 
 
-def ts_str(value: str) -> str:
-    """A double-quoted string literal, or a template literal when the text spans lines."""
-    if "\n" not in value:
+def ts_str(value: str, multiline: bool = False) -> str:
+    """A string literal: double-quoted (single-quoted when that needs fewer escapes), with
+    line breaks as ``\\n``. ``multiline``: a template literal that keeps the lines as they are,
+    for a module-level constant (anywhere else, indenting the code would change the text)."""
+    if "\n" not in value or not multiline:
         quoted = json.dumps(value, ensure_ascii=False)
         if value.count('"') > value.count("'"):
             # Like Prettier: single quotes when that needs fewer escapes.

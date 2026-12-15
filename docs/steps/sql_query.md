@@ -28,6 +28,12 @@ LangChain-stack term: a SQL tool (SQLAlchemy underneath).
 The **SQL analyst** template gives an Agent two of these as tools: one that describes the
 tables and one that runs the SQL the agent writes, read-only, with a call limit.
 
+## In the LangGraph.js export
+
+The [LangGraph.js export](../export-js.md) runs queries on SQLite (Node's built-in
+`node:sqlite`) and Postgres (`pg`), read-only in the same way (SQLite's `query_only`, a
+`READ ONLY` transaction on Postgres). Other databases are Python only.
+
 ## Errors you might see
 
 | Message | What to do |

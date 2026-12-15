@@ -55,3 +55,8 @@ def tidy(data: FlowData) -> dict[str, Any]:
     result = tidy_text_graph.invoke({**TIDY_TEXT__INPUT_DEFAULTS, "text": data.get("raw")})
     return {"clean": result.get("tidied")}
 ```
+
+## In the LangGraph.js export
+
+Sub-flow steps aren't in the [LangGraph.js export](../export-js.md) yet: a check says so before
+you export. Export the flow as Python, or put the sub-flow's steps in the flow.

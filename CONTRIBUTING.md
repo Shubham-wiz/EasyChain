@@ -33,9 +33,9 @@ Compiler code (`compiler/`, `steps/`) must stay at or above 90% coverage.
 
 ## Golden files
 
-`python/tests/golden/expected/*.py` pins the exact code each flow compiles to. After an intended
-compiler change, run `pnpm golden` and review the diff like any other code: it is what users
-will export.
+`python/tests/golden/expected/*.py` pins the exact code each flow compiles to, and
+`expected_ts/*.ts` the LangGraph.js TypeScript. After an intended compiler change, run
+`pnpm golden` and review the diff like any other code: it is what users will export.
 
 ## Adding a step type
 
@@ -46,14 +46,18 @@ will export.
    text and an example), `reads`/`writes`, `check` (messages written for people, each pinned to
    a setting, with a `Fix` where one is possible), and `emit` (readable code with a docstring).
    Register it in `steps/__init__.py`.
-3. **Tests**: a golden case in `tests/golden/cases/`, behaviour tests in `test_compiler_run.py`,
-   and checks in `test_validate.py`.
-4. **Web**: usually nothing, because forms come from the catalog. Add an icon in
+3. **LangGraph.js**: its TypeScript in `python/src/easychain/compiler/ts/steps/` (registered in
+   `TS_EMITTERS`), or, when it has no JavaScript equivalent, a check in `compiler/ts/checks.py`
+   that says so before an export.
+4. **Tests**: a golden case in `tests/golden/cases/` (it pins both the Python and the TypeScript;
+   `pnpm golden` writes both), behaviour tests in `test_compiler_run.py`, and checks in
+   `test_validate.py`.
+5. **Web**: usually nothing, because forms come from the catalog. Add an icon in
    `apps/web/src/components/canvas/stepMeta.ts` and a one-line summary in `stepSummary`.
    If agents may use the step as a tool, add its type to `TOOL_TYPES` in `steps/agent.py` and
    in `apps/web/src/lib/spec.ts`, and test it as a tool in `test_agent.py`.
-5. **Docs**: `docs/steps/<type>.md` (what it does, settings, an example, the generated code, and
-   errors you might see).
+6. **Docs**: `docs/steps/<type>.md` (what it does, settings, an example, the generated code, and
+   errors you might see), and `docs/export-js.md` when it differs in the LangGraph.js export.
 
 ## Writing for users
 

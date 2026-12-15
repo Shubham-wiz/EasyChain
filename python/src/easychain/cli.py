@@ -861,17 +861,32 @@ def cmd_eval(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 2
-    with _models(args):
-        evaluation = _platform.run(
-            run_evaluation(
-                path,
-                variables=variables,
-                stand_in=stand_in,
-                repeat=args.repeat,
-                budget=args.budget,
-                sandbox=_sandbox(args),
+    if args.model and args.target == "js":
+        _err("--model works with the Python export only for now; leave out --target js.")
+        return 2
+    try:
+        with _models(args):
+            evaluation = _platform.run(
+                run_evaluation(
+                    path,
+                    variables=variables,
+                    stand_in=stand_in,
+                    repeat=args.repeat,
+                    budget=args.budget,
+                    sandbox=_sandbox(args),
+                    target=args.target,
+                )
             )
-        )
+    except CompileError as exc:
+        _err(str(exc))
+        return 2
+    except RuntimeError as exc:
+        from .js import JsSetupError
+
+        if not isinstance(exc, JsSetupError):
+            raise
+        _err(str(exc))
+        return 2
     gate(evaluation, baseline, max_slower=args.max_slower, max_costlier=args.max_costlier)
     changes = {r["name"]: r for r in (evaluation.comparison or {}).get("cases", [])}
     for case in evaluation.cases:
@@ -1127,6 +1142,13 @@ def build_parser() -> argparse.ArgumentParser:
         "eval", help="the CI gate: run a Test Set and fail on a regression against its baseline"
     )
     p.add_argument("file", help="a Test Set (*.tests.yaml)")
+    p.add_argument(
+        "--target",
+        choices=["python", "js"],
+        default="python",
+        help="run the flow as python (the default) or as its LangGraph.js export (js, needs "
+        "Node.js 22+)",
+    )
     p.add_argument(
         "--baseline", help="the baseline file (default: <name>.baseline.json next to the file)"
     )

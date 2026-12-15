@@ -39,6 +39,7 @@ git add flows/support-bot.baseline.json
 | `--var NAME=VALUE` | a `${NAME}` value the cases use |
 | `--summary FILE` | append a Markdown report (on GitHub: `$GITHUB_STEP_SUMMARY`) |
 | `--json FILE` | write the results as JSON |
+| `--target js` | run the flow's [LangGraph.js export](export-js.md) in Node.js 22+ instead of the Python (the same cases, checks and baseline) |
 
 With the stand-in AI, cases cost nothing and time is about the flow itself, so the gate
 checks the flow's logic on every push. Real models are for a check before a release (below).

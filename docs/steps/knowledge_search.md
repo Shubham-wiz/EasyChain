@@ -61,6 +61,13 @@ question, the tool always searches the question.
     query: search_query
 ```
 
+## In the LangGraph.js export
+
+The [LangGraph.js export](../export-js.md) runs the same hybrid search over the same tables:
+SQLite through Node's built-in `node:sqlite` (Node.js 22.13 or newer), Postgres (with pgvector
+when it's there) through `pg`. It can embed the question with Keywords, OpenAI and Ollama
+embeddings; a Knowledge Base built with another model is a check before you export.
+
 ## Errors you might see
 
 | Message | What to do |

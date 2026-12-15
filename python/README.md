@@ -29,12 +29,12 @@ on :5173.
 | Command | What it does |
 |---|---|
 | `easychain new NAME [--template ID]` | Create a flow file, blank or from a template. |
-| `easychain validate FLOW` | Check a flow for problems (the same checks as the canvas). |
-| `easychain compile FLOW` | Print the LangGraph code for a flow. |
-| `easychain export FLOW -o DIR` | Write a standalone LangGraph project (code, `requirements.txt`, `langgraph.json`, the flow). |
+| `easychain validate FLOW [--target js]` | Check a flow for problems (the same checks as the canvas; `--target js` adds what a LangGraph.js export can't do). |
+| `easychain compile FLOW [--target js]` | Print the LangGraph code for a flow (`--target js`: the LangGraph.js TypeScript). |
+| `easychain export FLOW -o DIR [--target js] [--zip]` | Write a standalone LangGraph project (code, `requirements.txt`, `langgraph.json`, the flow); `--target js` writes a LangGraph.js project in TypeScript ([docs/export-js.md](../docs/export-js.md)). |
 | `easychain import FILE [-o FLOW]` | Make a flow from LangGraph Python (an Easy Chain export comes back exactly) or a Langflow or Flowise export; nothing in the file runs. Lists what didn't map ([docs/import.md](../docs/import.md)). |
 | `easychain run FLOW -i key=value [--stand-in]` | Run a flow and print the result. Ask a Human and tool approvals are answered in the terminal. |
-| `easychain test TESTS.yaml [--stand-in] [--var k=v]` | Run a Test Set against its flow. |
+| `easychain test TESTS.yaml [--stand-in] [--var k=v] [--target js]` | Run a Test Set against its flow; `--target js` runs its LangGraph.js export in Node.js 22+. |
 | `easychain schema [-o FILE]` | Print the flow spec JSON Schema. |
 | `easychain templates` | List the starter templates. |
 | `easychain dev [--port N]` | Start the app: API, web app and a worker in one process. |
@@ -52,7 +52,8 @@ on :5173.
 src/easychain/
   spec/          the flow spec: Pydantic models (models.py), YAML in/out (io.py), JSON Schema (schema.py)
   steps/         one handler per step type: form, reads/writes, checks, code emitter
-  compiler/      flow spec → LangGraph Python source
+  compiler/      flow spec → LangGraph Python source; compiler/ts/: → LangGraph.js TypeScript
+  js/            run a LangGraph.js export in Node.js for Test Sets (`--target js`)
   runtime/       load and run compiled code; model gateway; stand-in AI; events; Code sandbox
   server/        FastAPI app, run database, job queue and workers, Inbox, triggers, notifications
   knowledge/     Knowledge Bases: reading files, splitting, embeddings, storage, hybrid search; memory
@@ -113,6 +114,31 @@ Generated code imports only LangGraph, LangChain, provider packages and a few li
 lists in its header and `requirements.txt`. Golden files in `tests/golden/expected/` pin it:
 run `pnpm golden` after an intended change and read the diff.
 
+### `compiler/ts/`: the same flow as LangGraph.js (TypeScript)
+
+The second code generator, for the [LangGraph.js export](../docs/export-js.md). It shares
+`analysis.py` and `validate.py` with the Python one.
+
+| File | Job |
+|---|---|
+| `codegen.py` | Writes the module: Flow Data as an `Annotation.Root`, one exported function per step, `buildGraph()` (a chained `StateGraph`), a `main()` for the terminal; `package.json` and `tsconfig.json`. |
+| `steps/` | Each step type's TypeScript, next to the Python emitter it mirrors (`ai.py`, `agents.py`, `logic.py`, `flow.py`, `actions.py`, `knowledge.py`). |
+| `checks.py` | What only the JavaScript export can't do (`js_issues`): Code steps without JavaScript, Sub-flow and MCP steps, providers and embeddings with no LangGraph.js package, custom update rules. |
+| `helpers.py` | The TypeScript helpers copied into an export when a step needs them (the twins of `compiler/helpers.py`). |
+| `expressions.py` | Pro expressions (a small part of Python) translated to TypeScript with Python's meaning. |
+| `packages.py` | The npm packages an export pins, and each provider's LangGraph.js package. |
+| `tscode.py` | Readable TypeScript: strings, literals, imports, names, wrapping. |
+
+Golden files in `tests/golden/expected_ts/` pin it (`pnpm golden` regenerates both).
+
+### `js/`: running a LangGraph.js export
+
+`easychain test --target js` builds the export (`project.py`: npm packages installed once into a
+cache, `tsc` builds it) and runs it in Node.js (`runner.py` with `assets/run.mjs`), turning what
+LangGraph.js streams into the same run events a Python run has, so a Test Set's checks apply
+unchanged. With the stand-in AI, a Node module hook (`assets/hooks.mjs`) gives every chat model
+the fake OpenAI server's `stand-in` model, which answers as the stand-in AI does.
+
 ### `runtime/`: running a flow
 
 `runner.py` compiles (cached), loads the module with `loader.py`, builds the graph with a
@@ -148,7 +174,7 @@ The API at a glance (all under `/api`):
 | Area | Endpoints |
 |---|---|
 | Flows | `GET/POST /flows`, `GET/PUT/DELETE /flows/{id}`, `/flows/{id}/yaml`, `/flows/{id}/versions`, `/flows/{id}/export`, `/versions/{id}` |
-| Building | `GET /catalog`, `GET /providers`, `GET /schema`, `GET /templates`, `GET /templates/{id}`, `POST /check`, `POST /compile`, `POST /export` |
+| Building | `GET /catalog`, `GET /providers`, `GET /schema`, `GET /templates`, `GET /templates/{id}`, `POST /check`, `POST /compile`, `POST /export` (`?target=js` on compile and both exports: LangGraph.js) |
 | Import | `POST /import/preview`, `POST /import` (JSON text or a `file` upload), `GET /import/formats` — see [docs/import.md](../docs/import.md) |
 | Copilot | `POST /copilot` (a proposal: summary, changes, test cases), `GET/PUT /settings/copilot` (its model), `POST /flows/{id}/tests` (add cases to the flow's Test Set) — see [docs/copilot.md](../docs/copilot.md) |
 | Skills | `GET /skills`, `GET/PUT/DELETE /skills/{name}` — see [docs/skills.md](../docs/skills.md) |
@@ -209,6 +235,7 @@ See [docs/import.md](../docs/import.md).
 | `EASYCHAIN_SANDBOX` | Where Code steps run: `auto` (in a Docker container when Docker is there; the default), `docker` (always), `off` (in-process). Settings → Sandbox overrides it. See [docs/sandbox.md](../docs/sandbox.md). |
 | `EASYCHAIN_SANDBOX_IMAGE`, `EASYCHAIN_SANDBOX_RUNTIME` | The sandbox image (default `python:3.12-slim`) and container runtime (`auto`: gVisor when Docker has it). |
 | `EASYCHAIN_MCP_SERVERS` | MCP servers for exported code: JSON `{"<server id>": {"transport": …, "url" or "command": …}}` (see docs/steps/mcp_tool.md). |
+| `EASYCHAIN_JS_CACHE` | Where `easychain test --target js` keeps the LangGraph.js npm packages (default: `easychain/js` in the system's cache folder). |
 | `EASYCHAIN_ALLOWED_HOSTS` | More host names the API answers to (comma-separated; `*.example.com`; `*` for any), e.g. behind a reverse proxy. |
 | `EASYCHAIN_MODEL_CALLS_DAYS` | How many days each model call is kept, for every workspace (otherwise Settings → Model gateway; a year by default). `0` keeps them for ever; at least 31. Older calls stay in daily totals. See [docs/gateway.md](../docs/gateway.md#how-long-model-calls-are-kept). |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, … | Provider keys (or set them in the app; they go in the vault). |
@@ -218,13 +245,17 @@ See [docs/import.md](../docs/import.md).
 ```bash
 uv run pytest -q                                   # everything (about 320 tests)
 uv run pytest tests/test_compiler_golden.py -q     # generated code
-UPDATE_GOLDEN=1 uv run pytest tests/test_compiler_golden.py   # after an intended compiler change
+uv run pytest tests/test_compiler_ts.py -q         # generated TypeScript (LangGraph.js)
+uv run pytest -m js -q                             # LangGraph.js exports in Node.js 22+ (templates, tsc)
+UPDATE_GOLDEN=1 uv run pytest tests/test_compiler_golden.py tests/test_compiler_ts.py   # after an intended compiler change
 uv run pytest tests/test_durability.py -q          # worker crashes and day-later approvals
 uv run ruff check src tests && uv run ruff format --check src tests
 ```
 
 Tests never call a paid API. They use the stand-in AI, `easychain.testing.fake_openai` (an
 OpenAI-compatible server with tool calls, JSON replies, embeddings and scripts), and
-`easychain.testing.mcp_server`. Postgres tests run when Postgres is installed or
+`easychain.testing.mcp_server`. Tests marked `js` run flows' LangGraph.js exports and need
+Node.js 22 or newer (they are skipped without it; CI runs them in their own job). Postgres tests
+run when Postgres is installed or
 `EASYCHAIN_TEST_POSTGRES_URL` is set; otherwise they are skipped. The table in
 [ARCHITECTURE.md §8](../ARCHITECTURE.md#8-testing) says what each test file proves.

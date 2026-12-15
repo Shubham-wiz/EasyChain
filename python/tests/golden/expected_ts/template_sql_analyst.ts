@@ -16,7 +16,7 @@
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline/promises";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import {
   Annotation,
@@ -575,8 +575,14 @@ async function askInTerminal(request: Record<string, any>, ask: (question: strin
 async function main(): Promise<void> {
   const app = buildGraph({ checkpointer: new MemorySaver() });
   const config = { configurable: { thread_id: "terminal" } };
-  const terminal = createInterface({ input: process.stdin, output: process.stdout });
-  const ask = (question: string) => terminal.question(question);
+  // Answers come one per line: typed, or piped in (nothing more to read: an empty one).
+  const terminal = createInterface({ input: process.stdin });
+  const lines = terminal[Symbol.asyncIterator]();
+  const ask = async (question: string) => {
+    process.stdout.write(question);
+    const next = await lines.next();
+    return next.done ? "" : String(next.value);
+  };
   const example = {
     question: "Which product category brings in the most money?",
     report_url: "https://hooks.example.com/reports",

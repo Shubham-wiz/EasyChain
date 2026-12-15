@@ -176,7 +176,9 @@ def emit_sql_query(step: Any, ctx: TsContext) -> TsStepCode:
     else:
         names = sql_fields(s.query)
         const = ctx.names.claim(f"{step.id}_sql".upper())
-        definitions.append(f"export const {const} = {ts_str(bind(s.query).strip())};")
+        definitions.append(
+            f"export const {const} = {ts_str(bind(s.query).strip(), multiline=True)};"
+        )
         args = [connection, const]
         if names or options:
             args.append(obj([f"{n}: data.{n}" for n in names]))

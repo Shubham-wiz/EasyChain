@@ -37,7 +37,7 @@ def _instructions(step: Any, text: str, ctx: TsContext, definitions: list[str]) 
     if not text.strip():
         return None
     const = ctx.names.claim(f"{step.id}_instructions".upper())
-    definitions.append(f"export const {const} = {ts_str(text.strip())};")
+    definitions.append(f"export const {const} = {ts_str(text.strip(), multiline=True)};")
     return f"{ctx.helper('fill')}({const}, data)" if variables(text) else const
 
 
@@ -395,7 +395,9 @@ def emit_deep_agent(step: Any, ctx: TsContext) -> TsStepCode:
     skills_const = None
     if team_skills:
         skills_const = ctx.names.claim(f"{step.id}_skills".upper())
-        entries = "".join(f"  {ts_str(k)}: {ts_str(v)},\n" for k, v in team_skills.items())
+        entries = "".join(
+            f"  {ts_str(k)}: {ts_str(v, multiline=True)},\n" for k, v in team_skills.items()
+        )
         definitions.append(
             f"// The skills (from the Skills library) of “{step.name or step.id}” and its "
             f"Helpers, in their files.\nexport const {skills_const}: Record<string, string> = "

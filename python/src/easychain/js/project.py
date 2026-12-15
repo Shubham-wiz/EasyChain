@@ -174,8 +174,8 @@ def build_project(
     fails."""
     from ..export import export_files_js
 
-    check_node()
     compiled = compile_flow_ts(spec, resolve=resolve, flow_id=flow_id)
+    check_node()
     root = ensure_packages(packages_for(compiled))
     folder = root / "runs" / f"{compiled.module_name}-{uuid.uuid4().hex[:8]}"
     files: dict[str, Any] = export_files_js(spec, resolve, flow_id)

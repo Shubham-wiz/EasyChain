@@ -21,6 +21,7 @@ Start with the [project README](../README.md). This page lists every document.
 | [tracing.md](tracing.md) | Tracing: OpenTelemetry (what each span holds, one trace per run) and LangSmith (with the workspace's key), exported code, the API |
 | [gateway.md](gateway.md) | The model gateway: what model calls cost (per flow, person, environment, model, run), budgets and alerts, caching answers, fallbacks, retries, smoothing, prices, the API |
 | [ci.md](ci.md) | Checking flows in CI: `easychain eval` and baselines, the GitHub Action, real models before a release, other CI systems |
+| [export-js.md](export-js.md) | Export as LangGraph.js (TypeScript): the project, how each step is written, Code steps' JavaScript, what stops a JavaScript export, testing it with `--target js`, the pinned versions |
 | [workspaces.md](workspaces.md) | Workspaces: what each keeps apart, the server's Owners, making and switching, people and keys in several, the API, Knowledge Bases and memory |
 | [knowledge.md](knowledge.md) | Knowledge Bases: adding documents, search modes, citations, storage, the API |
 | [patterns.md](patterns.md) | Agent team patterns: supervisor, handoffs and plan-and-execute, made of ordinary steps |

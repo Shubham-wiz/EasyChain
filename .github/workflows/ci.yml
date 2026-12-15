@@ -48,7 +48,8 @@ jobs:
           uv run easychain schema -o ../spec/flow.schema.json
           git diff --exit-code -- ../spec/flow.schema.json
       - name: Tests
-        run: uv run pytest --cov=easychain --cov-report=term-missing:skip-covered --cov-report=xml
+        # The LangGraph.js export runs in Node.js in its own job (langgraphjs, below).
+        run: uv run pytest -m "not js" --cov=easychain --cov-report=term-missing:skip-covered --cov-report=xml
       - name: Compiler coverage is at least 90%
         run: uv run coverage report --include="src/easychain/compiler/*,src/easychain/steps/*" --fail-under=90
 
@@ -75,6 +76,39 @@ jobs:
             python/src/easychain/templates/reply-to-feedback.tests.yaml
             python/src/easychain/templates/supervisor-team.tests.yaml
             python/src/easychain/templates/support-bot.tests.yaml
+
+  langgraphjs:
+    # Phase 6 "Done when" #1 (decision 6.1): every template's LangGraph.js export passes the same
+    # Test Set as the Python, and the TypeScript generated for every golden flow type-checks.
+    name: LangGraph.js export (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: python
+    env:
+      EASYCHAIN_SANDBOX: "off"
+      # The exports' npm packages, downloaded once per set of pinned versions.
+      EASYCHAIN_JS_CACHE: ${{ github.workspace }}/.langgraphjs-cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.17"
+          python-version: "3.12"
+      - run: uv sync --frozen --extra providers
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: .langgraphjs-cache
+          key: langgraphjs-${{ runner.os }}-${{ hashFiles('python/src/easychain/compiler/ts/packages.py') }}
+      - name: Templates pass their Test Sets as LangGraph.js; generated TypeScript type-checks
+        run: uv run pytest -m js -o addopts="" -q
 
   web:
     name: Web (types, unit tests, build)
@@ -155,7 +189,7 @@ jobs:
           "EASYCHAIN_TEST_POSTGRES_URL=postgresql://${user}:${password}@localhost:5432/postgres" | Add-Content $env:GITHUB_ENV
       - name: Tests
         working-directory: python
-        run: uv run pytest
+        run: uv run pytest -m "not js"
       - name: The CLI runs a flow and a worker starts and stops
         working-directory: python
         run: |

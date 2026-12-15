@@ -126,12 +126,12 @@ def emit_instructions(step: Any, ctx: TsContext) -> TsStepCode:
     constants: list[str] = []
 
     def text(role: str, value: str) -> str:
-        literal = ts_str(to_fstring_template(value))
-        if "\n" not in literal:
-            return literal
+        value = to_fstring_template(value)
+        if "\n" not in value:
+            return ts_str(value)
         # Multi-line text reads best as a module-level constant.
         const = ctx.names.claim(f"{step.id}_{role}".upper())
-        constants.append(f"const {const} = {literal};")
+        constants.append(f"const {const} = {ts_str(value, multiline=True)};")
         return const
 
     messages: list[str] = []

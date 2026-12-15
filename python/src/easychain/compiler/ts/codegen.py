@@ -626,11 +626,17 @@ def _emit_main(
         f"const config = {{ {', '.join(config_parts)} }};" if config_parts else "const config = {};"
     )
     if module.has_interrupts or an.chat:
-        ctx.imports.add("node:readline/promises", "createInterface")
-        body.append(
-            "const terminal = createInterface({ input: process.stdin, output: process.stdout });"
-        )
-        body.append("const ask = (question: string) => terminal.question(question);")
+        ctx.imports.add("node:readline", "createInterface")
+        body += [
+            "// Answers come one per line: typed, or piped in (nothing more to read: an empty one).",
+            "const terminal = createInterface({ input: process.stdin });",
+            "const lines = terminal[Symbol.asyncIterator]();",
+            "const ask = async (question: string) => {",
+            "  process.stdout.write(question);",
+            "  const next = await lines.next();",
+            '  return next.done ? "" : String(next.value);',
+            "};",
+        ]
 
     def finish(var: str) -> list[str]:
         if not module.has_interrupts:
@@ -655,7 +661,7 @@ def _emit_main(
         body += [
             "// Chat in the terminal. Save Points keep the conversation between turns.",
             "for (;;) {",
-            '  const text = (await ask("you> ").catch(() => "")).trim();',
+            '  const text = (await ask("you> ")).trim();',
             "  if (!text) break;",
             f"  let result: any = await app.invoke({payload}, config);",
             *("  " + line for line in finish("result")),

@@ -155,6 +155,39 @@ Quality gates: golden tests pin the exact output for every template and edge-cas
 (no undefined names, no unused imports, sorted imports); compiler coverage is at least 90% (it is
 95% today).
 
+### 4a. The second generator: LangGraph.js (Phase 6.1)
+
+`compile_flow_ts(spec)` (`compiler/ts/`) writes the same flow as **LangGraph.js + LangChain.js in
+TypeScript** ([docs/export-js.md](docs/export-js.md)). It runs the same analysis and checks, plus
+`js_issues` for what has no JavaScript equivalent (a Code step's Python, Sub-flow and MCP steps,
+providers and embeddings with no LangGraph.js package, custom update rules), and then each step
+type's TypeScript emitter in `compiler/ts/steps/`. They live apart from the step handlers so
+`steps/` keeps one concern per file (form, reads and writes, checks, the Python), and each
+TypeScript emitter mirrors its Python twin line for line, so the two exports read alike:
+
+| Easy Chain | Python | LangGraph.js |
+|---|---|---|
+| Flow Data | `TypedDict` with reducers | `Annotation.Root` with reducers (`messagesStateReducer`, `mergeObjects`, `collectItems`) |
+| A step | `def step(data)` | `export async function step(data: FlowState): Promise<FlowUpdate>` |
+| Wiring | `builder.add_node(…)` | a chained `new StateGraph(FlowData, { input, output }).addNode(…)…compile()` (so TypeScript checks node names) |
+| AI Model, Agent, Deep Agent | `init_chat_model`, `create_agent`, `create_deep_agent` | `initChatModel`, `createAgent`, `createDeepAgent` (deepagents' JavaScript package) |
+| Reply format | Pydantic classes | zod schemas |
+| Code | the step's Python | the step's JavaScript (`code_js`), in `src/code/<step>.js` |
+| Pro expression | rewritten Python | translated TypeScript, with small helpers where Python means something else |
+
+The exported `package.json` pins exact npm versions (`compiler/ts/packages.py`); TypeScript
+builds it under `strict`. Golden files in `tests/golden/expected_ts/` pin the output, every one
+of them type-checks (`tsc`), and every template's export passes its Test Set in Node.js
+(`easychain test --target js`, below), the Phase 6 "Done when" (decision 6.1).
+
+**Test Sets against the export** (`easychain/js/`): the export is built in a folder inside a
+cache that holds the npm packages (downloaded once per set of pins) and run by a small Node.js
+runner that streams LangGraph.js's tasks as JSON lines. Python turns them into the same run
+events a Python run has, so every check applies unchanged. With the stand-in AI, a Node module
+hook gives each chat model the fake OpenAI server's `stand-in` model, which answers through the
+stand-in AI exactly as a Python run gets it (scripts included); the exported code isn't
+changed.
+
 ## 5. Running a flow
 
 The runtime (`runtime/`) executes **the exact source the compiler produced**, so what runs is
@@ -558,6 +591,9 @@ is parsed with `ast` (and `tokenize`, for comments), JSON is loaded as data.
 | Suite | What it proves |
 |---|---|
 | `python/tests/test_compiler_golden.py` | Each flow compiles to exactly the expected code, which is lint-clean |
+| `test_compiler_ts.py` | Each flow compiles to exactly the expected LangGraph.js TypeScript; it imports only pinned packages; the JavaScript checks fire with plain messages and fixes; Pro expressions translate with Python's meaning |
+| `test_js_export.py` (marked `js`, needs Node.js 22+) | **Phase 6's LangGraph.js "Done when"**: every template's export passes its Test Set in Node.js; the TypeScript for every golden flow type-checks (`tsc`, strict); a JS run's events match a Python run's; failures end the run with an error; `easychain test` / `export --target js` |
+| `test_js_harness.py` | What a JS run streams becomes the same run events (steps, routes, For Each, Jumps, tools, Helpers, pauses, tool approvals, resumes, errors and their kinds, cost); the fake server's `stand-in` model answers as the stand-in AI; the npm cache; the export, CLI and API with `target=js` |
 | `test_compiler_run.py` | Compiled flows behave as drawn: routes, loops, reducers, chat memory, HTTP templating |
 | `test_validate.py` | Every check fires, is pinned to the right step, and offers the right fix |
 | `test_runtime.py` | Event protocol, stand-in AI, gateway, error explanations, redaction |
@@ -614,6 +650,12 @@ LangChain, LangGraph and provider packages are pinned exactly in `python/pyproje
 extras) and locked in `uv.lock`. Exported
 `requirements.txt` files use the same pins. To upgrade: bump the pins, run `pnpm test`
 (golden + template Test Sets), review golden diffs, then ship.
+
+The LangGraph.js export pins npm packages the same way in `compiler/ts/packages.py`
+(`@langchain/langgraph` 1.8.1, `@langchain/core` 1.5.5, `langchain` 1.6.12, `zod` 4.6.7,
+`deepagents` 1.17.3, the provider packages, and `typescript` 5.9.3 to build): upgrade them by
+changing the pins, running `uv run pytest -m js` (every template's Test Set as LangGraph.js, and
+`tsc` over every golden flow), and reviewing the golden diff.
 
 ## 10. Deviations from the build prompt, and why
 

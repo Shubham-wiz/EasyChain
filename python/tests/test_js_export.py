@@ -196,3 +196,15 @@ def test_cli_test_and_export_with_the_js_target(tmp_path, fake_openai, sample_ho
     assert "npm install" in capsys.readouterr().out
     assert (out / "src" / "reply_to_customer_feedback.ts").exists()
     assert json.loads((out / "package.json").read_text(encoding="utf-8"))["type"] == "module"
+
+
+def test_the_ci_gate_runs_against_the_langgraph_js_export(
+    tmp_path, fake_openai, sample_home, capsys
+):
+    from easychain.cli import main
+
+    summary = tmp_path / "summary.md"
+    test_set = TEMPLATES / "chat-assistant.tests.yaml"
+    assert main(["eval", str(test_set), "--target", "js", "--summary", str(summary)]) == 0
+    assert "12/12 passed, against chat-assistant.baseline.json" in capsys.readouterr().out
+    assert summary.read_text(encoding="utf-8")

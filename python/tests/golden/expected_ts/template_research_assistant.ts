@@ -406,9 +406,7 @@ async function main(): Promise<void> {
   const app = graph;
   const config = {};
   const example = {
-    request: `How do honey bees live and work together?
-  https://en.wikipedia.org/wiki/Honey_bee
-  https://en.wikipedia.org/wiki/Beehive`,
+    request: "How do honey bees live and work together?\nhttps://en.wikipedia.org/wiki/Honey_bee\nhttps://en.wikipedia.org/wiki/Beehive",
   };
   const inputs = process.argv[2] ? JSON.parse(process.argv[2]) : example;
   let result: any = await app.invoke(inputs, config);

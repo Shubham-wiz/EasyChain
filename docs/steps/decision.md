@@ -68,6 +68,13 @@ def route_is_long(data: FlowData) -> str:
 builder.add_conditional_edges("is_long", route_is_long, {"Long": "detailed", "Short": "brief"})
 ```
 
+## In the LangGraph.js export
+
+Rules and Pro expressions become TypeScript in the [LangGraph.js export](../export-js.md), with
+Python's meaning kept (an empty list is "no"; `in` looks in text and lists). A **matches**
+pattern is a JavaScript regular expression there: Python-only syntax such as `(?i)`, `\A` or `\Z`
+gets a warning before you export.
+
 ## Loops and round limits
 
 An exit may lead back to an earlier step to make a loop. A loop needs a step with an exit that

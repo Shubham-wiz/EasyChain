@@ -96,6 +96,15 @@ Chain. Each tool step becomes a small `@tool` function that calls the step's own
 tool with retries or a time limit calls it through `with_run_policy`, which applies them the
 way LangGraph does for a step (so the agent's node is `async`).
 
+## In the LangGraph.js export
+
+The [LangGraph.js export](../export-js.md) writes the agent with LangChain.js's `createAgent`,
+its tools with `tool()` and its Add-ons as LangChain.js middleware of the same names. One
+differs: **Most model calls** is a small middleware in the export (`modelCallLimit`), because
+LangChain.js's own one isn't asked again after a turn whose tool calls were all refused (by a
+tool-call limit or a person), and an agent with a reply format would go on past the limit. Tools
+from MCP servers aren't in the LangGraph.js export yet; a check says so before you export.
+
 ## Errors you might see
 
 | Message | What to do |
