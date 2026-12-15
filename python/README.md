@@ -32,6 +32,7 @@ on :5173.
 | `easychain validate FLOW` | Check a flow for problems (the same checks as the canvas). |
 | `easychain compile FLOW` | Print the LangGraph code for a flow. |
 | `easychain export FLOW -o DIR` | Write a standalone LangGraph project (code, `requirements.txt`, `langgraph.json`, the flow). |
+| `easychain import FILE [-o FLOW]` | Make a flow from LangGraph Python (an Easy Chain export comes back exactly) or a Langflow or Flowise export; nothing in the file runs. Lists what didn't map ([docs/import.md](../docs/import.md)). |
 | `easychain run FLOW -i key=value [--stand-in]` | Run a flow and print the result. Ask a Human and tool approvals are answered in the terminal. |
 | `easychain test TESTS.yaml [--stand-in] [--var k=v]` | Run a Test Set against its flow. |
 | `easychain schema [-o FILE]` | Print the flow spec JSON Schema. |
@@ -56,6 +57,7 @@ src/easychain/
   server/        FastAPI app, run database, job queue and workers, Inbox, triggers, notifications
   knowledge/     Knowledge Bases: reading files, splitting, embeddings, storage, hybrid search; memory
   integrations/  read-only SQL, MCP client, OpenAPI import
+  importers/     import flows: LangGraph Python (read with ast, never run), Langflow and Flowise JSON
   templates/     starter flows, their Test Sets, the sample data they use, and built-in skills
   testing/       a fake OpenAI-compatible server and a small MCP server, for tests and demos
   cli.py         the `easychain` command
@@ -138,6 +140,7 @@ per call (gVisor when Docker has it); the loader swaps each Code step's function
 | `store.py` | Flow files in the workspace folder. |
 | `secrets.py` | The encrypted local secrets vault. |
 | `knowledge_api.py`, `integrations_api.py` | Knowledge Bases (documents are queued as `ingest` jobs that workers read); MCP servers and OpenAPI import. |
+| `import_api.py` | Importing flows from other tools: preview a file, or import it into the request's workspace. |
 | `cron.py`, `mail.py`, `notify.py` | Schedules, the email trigger, and notifications (webhook, Slack, email). |
 
 The API at a glance (all under `/api`):
@@ -146,6 +149,7 @@ The API at a glance (all under `/api`):
 |---|---|
 | Flows | `GET/POST /flows`, `GET/PUT/DELETE /flows/{id}`, `/flows/{id}/yaml`, `/flows/{id}/versions`, `/flows/{id}/export`, `/versions/{id}` |
 | Building | `GET /catalog`, `GET /providers`, `GET /schema`, `GET /templates`, `GET /templates/{id}`, `POST /check`, `POST /compile`, `POST /export` |
+| Import | `POST /import/preview`, `POST /import` (JSON text or a `file` upload), `GET /import/formats` — see [docs/import.md](../docs/import.md) |
 | Copilot | `POST /copilot` (a proposal: summary, changes, test cases), `GET/PUT /settings/copilot` (its model), `POST /flows/{id}/tests` (add cases to the flow's Test Set) — see [docs/copilot.md](../docs/copilot.md) |
 | Skills | `GET /skills`, `GET/PUT/DELETE /skills/{name}` — see [docs/skills.md](../docs/skills.md) |
 | Runs | `GET/POST /runs`, `GET /runs/{id}`, `/runs/{id}/events` (SSE, `Last-Event-ID`), `/runs/{id}/ws`, `POST /runs/{id}/resume`, `/continue`, `/fork`, `/cancel`, `GET /runs/{id}/savepoints`, `GET /threads` |
@@ -170,6 +174,26 @@ How runs, events, the Inbox and triggers behave is in [docs/runs.md](../docs/run
   `openapi.py` turns OpenAPI operations into Web request steps.
 
 See [docs/knowledge.md](../docs/knowledge.md) and [docs/agents.md](../docs/agents.md).
+
+### `importers/`
+
+Turns files from elsewhere into a flow spec plus plain-language notes (also put on the
+canvas) about what didn't map. `import_text(text, filename)` works out the format.
+
+- `pysource.py` reads Python with `ast` and `tokenize` only (imported code never runs);
+  `graphcode.py` finds the `StateGraph` builder and its nodes and edges; `models.py`
+  recognises chat models, prompt templates and prebuilt agents.
+- `easychain_code.py` reads Easy Chain's own exports back step by step (each step function's
+  title names its type), then compiles what it read and compares it with the file: a step
+  changed by hand becomes a Code step with that code.
+- `langgraph.py` maps other LangGraph code by shape; `codesteps.py` turns a function and what
+  it uses from the file into a Code step, renaming names that would clash.
+- `langflow.py` and `flowise.py` read those tools' JSON exports; `dataflow.py` turns their
+  wires into connections.
+
+Tests: `tests/test_import.py` (every template's export round-trips; fixtures for each format in
+`tests/fixtures/import/`, with where they came from in its README) and `tests/test_import_api.py`.
+See [docs/import.md](../docs/import.md).
 
 ## Environment variables
 

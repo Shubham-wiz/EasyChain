@@ -7,6 +7,7 @@ Start with the [project README](../README.md). This page lists every document.
 | Page | What it covers |
 |---|---|
 | [flow-spec.md](flow-spec.md) | The flow file format (YAML): settings, Flow Data, steps, connections, placeholders |
+| [import.md](import.md) | Importing flows: LangGraph Python (Easy Chain's own exports come back exactly), Langflow and Flowise exports; what maps, what becomes a note, the CLI and the API |
 | [runs.md](runs.md) | How runs work: workers, Save Points, Ask a Human and the Inbox, triggers, notifications, the runs API and events |
 | [agents.md](agents.md) | Agents and tools: steps as tools, Add-ons, MCP servers, Import an API, structured answers, testing agents; Deep Agents and Helpers |
 | [audit.md](audit.md) | The audit log: what is recorded and what never is, append-only, reading it in the app, the CLI and the API |

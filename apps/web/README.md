@@ -25,7 +25,7 @@ In development, Vite proxies `/api` to `EASYCHAIN_API` (default `http://127.0.0.
 
 | Route | Page |
 |---|---|
-| `#/` | Home: templates (**Try it** / **Use template**), your flows, links to the Inbox and Knowledge |
+| `#/` | Home: templates (**Try it** / **Use template**), your flows, **Import a flow** (LangGraph Python, Langflow or Flowise; [docs/import.md](../../docs/import.md)), links to the Inbox and Knowledge |
 | `#/flows/{id}` | The editor: Step library, canvas, inspector, run panel, Copilot. **Try it** opens `#/flows/{id}?try=1`, which runs the flow on its sample data once; `?try=1` is dropped as the run starts, so a reload or Back shows that run instead of starting another. |
 | `#/inbox`, `#/inbox/{id}` | Everything waiting for a person: approvals, answers, tool approvals (works on phones) |
 | `#/knowledge`, `#/knowledge/{id}` | Knowledge Bases: documents, chunk preview, test search |
@@ -52,7 +52,7 @@ src/
                         the reply format builder, Knowledge/SQL/MCP pickers, flow settings and Flow Data
     run/                run panel: form or chat, live trace, tool calls, citations, answers to
                         Ask a Human and tool approvals, Save Points and time travel
-    dialogs/            Settings (keys and providers, MCP servers, notifications), export,
+    dialogs/            Import a flow (ImportFlowDialog), Settings (keys and providers, MCP servers, notifications), export,
                         triggers, Import an API
   state/                Zustand stores (below)
   lib/
