@@ -92,14 +92,15 @@ describe("the dashboard", () => {
     expect(rows).toHaveLength(8);
     expect(rows[1].textContent).toContain("2026-10-26");
 
-    // The keyboard reads each day.
+    // The keyboard reads each day (named as this machine writes dates).
+    const label = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
     const chart = screen.getByLabelText("Runs a day: use the arrow keys to read each day");
     fireEvent.keyDown(chart, { key: "ArrowLeft" });
     const readout = await screen.findByRole("status");
-    expect(readout.textContent).toContain("Oct 25");
+    expect(readout.textContent).toContain(label("2026-10-25"));
     fireEvent.keyDown(chart, { key: "ArrowLeft" });
     fireEvent.keyDown(chart, { key: "ArrowLeft" });
-    expect(screen.getByRole("status").textContent).toMatch(/Oct 23.*3Succeeded or waiting.*1Failed/);
+    expect(screen.getByRole("status").textContent).toMatch(new RegExp(`${label("2026-10-23")}.*3Succeeded or waiting.*1Failed`));
 
     fireEvent.change(screen.getByLabelText("Period"), { target: { value: "90" } });
     fireEvent.change(screen.getByLabelText("Flow"), { target: { value: "support" } });
