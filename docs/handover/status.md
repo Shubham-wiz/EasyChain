@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-15 (Phase 6 in progress: 6.6 Helm chart, 6.1 LangGraph.js export, 6.3 Import, 6.5 prompt optimisation and model-call retention are done; 6.2 custom step registry is being built; 6.4 real-time collaboration is last)._
+_Last updated: 2026-12-15 (Phase 6 in progress: 6.6, 6.1, 6.3, 6.5, 6.2 and model-call retention are done; 6.4 real-time collaboration is last)._
 
 ## In one paragraph
 
@@ -126,8 +126,9 @@ real-model workflow is started by hand and needs API keys as repository secrets.
       exactly), Langflow and Flowise JSON ([import.md](../import.md)).
     - ~~6.5 Prompt optimisation~~ (done, decision 6.11): Improve these instructions, scored on
       held-out cases and applied only by a click ([optimise.md](../optimise.md)).
-    - 6.2 Custom step registry: in progress ("Done when" #2). Then 6.4 real-time collaboration
-      last ("Done when" #3).
+    - ~~6.2 Custom step registry~~ (done, decision 6.12): a step made in one workspace installs
+      into another and runs ("Done when" #2) ([custom-steps.md](../custom-steps.md)).
+    - 6.4 Real-time collaboration: next and last ("Done when" #3).
 
 ## GitHub
 

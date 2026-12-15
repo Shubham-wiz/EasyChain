@@ -360,11 +360,11 @@ updated in the same commit as the work (decision 5.6). Each phase's report has t
 
 - [x] ✅ The four "Done when" checks (decision 5.1), the Phase 5 report ([phase-5.md](docs/phases/phase-5.md)), the handover update; waiting for the owner's review
 
-### Phase 6: Ecosystem 🚧 ([plan](docs/ROADMAP.md#phase-6-ecosystem), decisions 6.1–6.11)
+### Phase 6: Ecosystem 🚧 ([plan](docs/ROADMAP.md#phase-6-ecosystem), decisions 6.1–6.12)
 
 - [x] ⚠️ Model-call records kept a year (a setting), older ones rolled up into daily totals the dashboard reads (decision 6.5; closes F40 and F44; F48–F50) ([docs](docs/dashboard.md))
 - [x] ⚠️ 6.1 LangGraph.js export (`--target js`: one TypeScript module with pinned npm packages; Code steps carry a JavaScript version; all 13 templates pass their Test Sets in Node.js, on Linux and Windows in CI) (F58–F64) ([docs](docs/export-js.md))
-- [ ] ⬜ 6.2 Custom step registry
+- [x] ⚠️ 6.2 Custom step registry (package a step's form, code and tests; publish, share with other workspaces, review and install; flows pin a version; `.easystep` files move between servers; `easychain steps`) (F71–F76) ([docs](docs/custom-steps.md))
 - [x] ⚠️ 6.3 Import (LangGraph Python, with Easy Chain's own exports coming back exactly; Langflow and Flowise JSON; nothing in a file runs) from Home, the API or `easychain import` (F52–F57) ([docs](docs/import.md))
 - [ ] ⬜ 6.4 Real-time collaboration
 - [x] ⚠️ 6.5 Prompt optimisation from Test Sets (Improve these instructions: rewrites scored on held-out cases, shown as diffs with their Test Run, applied only by the person's click; `easychain optimise`) (F65–F70) ([docs](docs/optimise.md))
@@ -447,6 +447,12 @@ yet.
 | F68 | The web panel always asks the copilot's model for suggestions; only the API (`model`) and CLI (`--suggest-with`) can pick another | 6.5 | backlog |
 | F69 | Optimisation works on one step at a time, and suggestions are checked only for placeholders and validation errors, not for meaning | 6.5 | backlog |
 | F70 | If a worker stops right after the current text's run and before saving its state, the next worker runs it again and keeps a second Test Run | 6.5 | backlog |
+| F71 | Two custom step packages with the same top-level name in their code give the flow a `custom_name_clash` error; helpers aren't renamed automatically | 6.2 | backlog |
+| F72 | Custom steps can't be an Agent's tools yet | 6.2 | backlog |
+| F73 | An imported `.easystep` version doesn't run its tests on import (the page and `easychain steps test` can) | 6.2 | backlog |
+| F74 | Updating a custom step to a new version is one step at a time; there's no bulk update across flows | 6.2 | backlog |
+| F75 | Importing a file identical to another workspace's unshared version installs it (the importer already has the files): decide whether that should need sharing | 6.2 | the owner (Phase 6 report) |
+| F76 | Installed copies of a package aren't checked against the registry; a hand-edited install shows as "can't be read" only when it fails to parse | 6.2 | backlog |
 
 ## Licence
 
