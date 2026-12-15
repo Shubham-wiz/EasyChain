@@ -360,12 +360,12 @@ updated in the same commit as the work (decision 5.6). Each phase's report has t
 
 - [x] ✅ The four "Done when" checks (decision 5.1), the Phase 5 report ([phase-5.md](docs/phases/phase-5.md)), the handover update; waiting for the owner's review
 
-### Phase 6: Ecosystem 🚧 ([plan](docs/ROADMAP.md#phase-6-ecosystem), decisions 6.1–6.5)
+### Phase 6: Ecosystem 🚧 ([plan](docs/ROADMAP.md#phase-6-ecosystem), decisions 6.1–6.10)
 
 - [x] ⚠️ Model-call records kept a year (a setting), older ones rolled up into daily totals the dashboard reads (decision 6.5; closes F40 and F44; F48–F50) ([docs](docs/dashboard.md))
-- [ ] 🚧 6.1 LangGraph.js export
+- [x] ⚠️ 6.1 LangGraph.js export (`--target js`: one TypeScript module with pinned npm packages; Code steps carry a JavaScript version; all 13 templates pass their Test Sets in Node.js, on Linux and Windows in CI) (F58–F64) ([docs](docs/export-js.md))
 - [ ] ⬜ 6.2 Custom step registry
-- [ ] 🚧 6.3 Import (LangGraph code, other builders)
+- [x] ⚠️ 6.3 Import (LangGraph Python, with Easy Chain's own exports coming back exactly; Langflow and Flowise JSON; nothing in a file runs) from Home, the API or `easychain import` (F52–F57) ([docs](docs/import.md))
 - [ ] ⬜ 6.4 Real-time collaboration
 - [ ] ⬜ 6.5 Prompt optimisation from Test Sets
 - [x] ⚠️ 6.6 Helm chart (`deploy/helm/easychain`: API, scalable workers, Postgres or your own, ingress, kept secrets) tested on kind in CI, and published images and chart on ghcr.io for each version tag (F45, F46, F47) ([docs](docs/kubernetes.md))
@@ -428,6 +428,19 @@ yet.
 | F49 | A model call written more than an hour after its day ended (clocks off by over an hour) is missing from that day's totals | decision 6.5 | backlog |
 | F50 | Upgrading a large Postgres `runs` table to migration 0010 builds `ix_runs_rollup` without CONCURRENTLY, so writes to runs wait while it builds | decision 6.5 | backlog |
 | F51 | The real-model check with a local model: Gemma 3n through Docker's model runner can't call tools, so the agent templates need another local model (one with tool calls, e.g. Qwen 2.5 in Ollama) or the hosted-model workflow | 6 (real-model check) | the owner: install Ollama with a tool-calling model, or add the keys (decision 6.4) |
+| F52 | Import: a Jump's exit names aren't in the exported code, so they come back as "Go to …"/"Next" (a label comment in the Jump's code would fix it, with a golden change) | 6.3 | backlog |
+| F53 | Import: a Sub-flow step comes back with a note; the child flow isn't imported with it | 6.3 | backlog |
+| F54 | Import: a Code step's JavaScript version (for the LangGraph.js export), package versions and "network" setting are lost on the round trip (the export lists only package names), and helper functions written after `run` are read only up to the next step's code | 6.3 | backlog |
+| F55 | Import of other LangGraph code: `Send` fan-out, `Command(goto)`, subgraphs, async agent nodes and Pydantic attribute access are only partly mapped (notes or Code steps); tools defined outside the file aren't imported | 6.3 | backlog |
+| F56 | Import: Langflow custom Python components and Flowise JavaScript (custom tools and functions) aren't converted; Agentflow V2 loop, iteration and execute-flow nodes become notes | 6.3 | backlog |
+| F57 | The Langflow and Flowise test files were written from their export formats, not exported from running instances: check them once against real exports | 6.3 | backlog |
+| F58 | `easychain test/eval --model` works with the Python export only; `--target js` refuses it | 6.1 | backlog |
+| F59 | LangGraph.js export: Sub-flow steps, MCP Tool steps and agents' MCP tools aren't in it yet (a check says so), nor custom update rules (`combine`) or Knowledge Bases with embeddings other than Keywords, OpenAI or Ollama | 6.1 | backlog |
+| F60 | LangGraph.js export: the Postgres paths (Knowledge Base search with pgvector, Database query) are written but only SQLite is tested | 6.1 | backlog |
+| F61 | LangGraph.js export differs in small ways (documented in export-js.md): numbers and true/false print the JavaScript way; optional reply-format fields are left out of Flow Data when the model leaves them out; reply-format retries retry on any error | 6.1 | backlog |
+| F62 | LangGraph.js export: no Playwright journey for the Export dialog's JS tab (unit-tested); serving it with the LangGraph.js CLI isn't tested; JS Test Sets run from the CLI only, not the app | 6.1 | backlog |
+| F63 | The LangGraph.js export pins its direct npm packages but ships no `package-lock.json` (like the Python export's `requirements.txt`), and CI installs npm packages twice on a cold cache | 6.1 | backlog |
+| F64 | LangChain.js 1.6.12's `modelCallLimitMiddleware` skips its check after a turn whose tool calls were all refused; the export uses its own small middleware. Report upstream, and go back to it once fixed | 6.1 | backlog |
 
 ## Licence
 

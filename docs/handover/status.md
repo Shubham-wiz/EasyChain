@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-15 (Phase 6 is in progress; the owner answered the Phase 5 report's questions, decisions 6.1–6.5)._
+_Last updated: 2026-12-15 (Phase 6 in progress: 6.6 Helm chart, 6.1 LangGraph.js export, 6.3 Import and model-call retention are done; 6.5 prompt optimisation is being built)._
 
 ## In one paragraph
 
@@ -120,7 +120,12 @@ real-model workflow is started by hand and needs API keys as repository secrets.
       in CI with a flow run and an upgrade check ("Done when" #4); a Release workflow publishes
       the image and chart to ghcr.io on version tags ([kubernetes.md](../kubernetes.md)).
     - ~~Model-call records~~ (done, decision 6.5): kept a year, rolled up into daily totals.
-    - 6.1 LangGraph.js export and 6.3 Import: in progress.
+    - ~~6.1 LangGraph.js export~~ (done, decision 6.10): `--target js`; all 13 templates pass
+      their Test Sets in Node.js ("Done when" #1) ([export-js.md](../export-js.md)).
+    - ~~6.3 Import~~ (done, decision 6.9): LangGraph Python (Easy Chain's own exports come back
+      exactly), Langflow and Flowise JSON ([import.md](../import.md)).
+    - 6.5 Prompt optimisation: in progress. Next: 6.2 custom step registry (it builds on the JS
+      export for steps that ship both languages), then 6.4 real-time collaboration last.
 
 ## GitHub
 
