@@ -69,6 +69,7 @@ from .gateway import policy_for
 from .gateway_api import add_gateway_routes
 from .hostguard import HostGuard, allowed_hosts
 from .hub import Busy, Hub, Invalid, NotFound
+from .import_api import add_import_routes
 from .integrations_api import add_integration_routes
 from .knowledge_api import CUT_OFF, add_knowledge_routes, use_database
 from .listen import listen
@@ -736,6 +737,7 @@ def create_app(
         return found
 
     add_integration_routes(app, hub)
+    add_import_routes(app)
 
     def sse(event: dict[str, Any]) -> str:
         data = json.dumps(event, ensure_ascii=False, default=str)

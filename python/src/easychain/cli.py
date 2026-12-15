@@ -4,6 +4,7 @@ easychain new my-flow --template summarise-url
 easychain validate my-flow.flow.yaml
 easychain run my-flow.flow.yaml --input url=https://example.com
 easychain export my-flow.flow.yaml -o out/
+easychain import graph.py -o my-flow.flow.yaml
 easychain test summarise-url.tests.yaml --var base_url=http://localhost:8765
 easychain dev
 easychain worker --database-url postgresql://…
@@ -154,6 +155,55 @@ def cmd_export(args: argparse.Namespace) -> int:
     except CompileError as exc:
         _err(str(exc))
         return 1
+    return 0
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    from .importers import FORMAT_LABELS, ImportProblem, import_text
+
+    source = Path(args.file)
+    try:
+        text = source.read_bytes().decode("utf-8-sig")
+    except OSError as exc:
+        _err(f"Can't read {source}: {exc.strerror or exc}.")
+        return 1
+    except UnicodeDecodeError:
+        _err(f"{source} isn't a text file (UTF-8). Import the .py, .json or .yaml file itself.")
+        return 1
+    try:
+        result = import_text(text, source.name, args.format)
+    except ImportProblem as exc:
+        _err(str(exc))
+        return 1
+    out = Path(args.output) if args.output else None
+    if out is not None and out.exists() and not args.force:
+        _err(f"{out} already exists (use --force to overwrite).")
+        return 1
+    yaml_text = dumps_spec(result.spec)
+    if out is None:
+        sys.stdout.write(yaml_text)
+    else:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(yaml_text, encoding="utf-8", newline="\n")
+    report = sys.stderr if out is None else sys.stdout
+    steps = len(result.spec.steps)
+    print(
+        f"Imported {FORMAT_LABELS[result.format]}: “{result.spec.name}”, {steps} steps.",
+        file=report,
+    )
+    if out is not None:
+        print(f"Wrote {out}", file=report)
+    if result.notes:
+        print(
+            f"{len(result.notes)} note(s) about what didn't map (also on the canvas):", file=report
+        )
+        for note in result.notes:
+            print(f"  - {note.text}", file=report)
+    errors = [i for i in validate(result.spec) if i.level == "error"]
+    if errors:
+        print(f"{len(errors)} problem(s) to fix before it runs:", file=report)
+        for issue in errors:
+            print(f"  {issue}", file=report)
     return 0
 
 
@@ -951,6 +1001,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output")
     p.add_argument("--zip", action="store_true")
     p.set_defaults(func=cmd_export)
+
+    p = sub.add_parser(
+        "import",
+        help="make a flow from LangGraph Python, or a Langflow or Flowise export (nothing in it runs)",
+    )
+    p.add_argument("file")
+    p.add_argument("-o", "--output", help="the .flow.yaml to write (default: print it)")
+    p.add_argument(
+        "--format",
+        choices=["easychain", "langgraph", "langflow", "flowise", "flow_spec"],
+        help="what the file is (default: worked out from it)",
+    )
+    p.add_argument("--force", action="store_true", help="overwrite the output file")
+    p.set_defaults(func=cmd_import)
 
     p = sub.add_parser("run", help="run a flow and print the result")
     p.add_argument("file")

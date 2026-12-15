@@ -224,6 +224,7 @@ PERMISSIONS: dict[tuple[str, str], str] = {
     ("GET", "/api/flows/{flow_id}"): "viewer",
     ("GET", "/api/flows/{flow_id}/yaml"): "viewer",
     ("GET", "/api/flows/{flow_id}/export"): "viewer",
+    ("GET", "/api/import/formats"): "viewer",
     ("GET", "/api/flows/{flow_id}/versions"): "viewer",
     ("GET", "/api/flows/{flow_id}/tests"): "viewer",
     ("GET", "/api/flows/{flow_id}/test-runs"): "viewer",
@@ -267,6 +268,8 @@ PERMISSIONS: dict[tuple[str, str], str] = {
     ("POST", "/api/flows/{flow_id}/test-runs"): "runner",
     # editing
     ("POST", "/api/flows"): "editor",
+    ("POST", "/api/import"): "editor",
+    ("POST", "/api/import/preview"): "editor",
     ("PUT", "/api/flows/{flow_id}"): "editor",
     ("DELETE", "/api/flows/{flow_id}"): "editor",
     ("POST", "/api/flows/{flow_id}/tests"): "editor",

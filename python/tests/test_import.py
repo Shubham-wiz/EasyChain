@@ -528,6 +528,42 @@ def test_flowise_agentflow_v2():
     assert errors(spec) == []
 
 
+# ── the command line ─────────────────────────────────────────────────────────
+
+
+def test_cli_import_writes_a_flow_and_lists_the_notes(tmp_path, capsys):
+    from easychain.cli import main
+
+    out = tmp_path / "triage.flow.yaml"
+    source = FIXTURES / "langgraph" / "map_reduce.py"
+    assert main(["import", str(source), "-o", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert "Imported LangGraph Python code: “Joke generator”" in printed
+    assert f"Wrote {out}" in printed
+    assert "note(s) about what didn't map" in printed and "For Each" in printed
+    assert load_spec(out).name == "Joke generator"
+    # It won't overwrite without --force, and it validates what it wrote.
+    assert main(["import", str(source), "-o", str(out)]) == 1
+    assert "already exists" in capsys.readouterr().err
+    assert main(["import", str(source), "-o", str(out), "--force"]) == 0
+    assert main(["validate", str(out)]) == 0
+
+
+def test_cli_import_prints_yaml_and_explains_problems(tmp_path, capsys):
+    from easychain.cli import main
+
+    assert main(["import", str(FIXTURES / "flowise" / "tool_agent.json")]) == 0
+    captured = capsys.readouterr()
+    assert captured.out.startswith("version: 1\nname: Tool agent")
+    assert "Flowise export (JSON)" in captured.err
+    bad = tmp_path / "bad.json"
+    bad.write_text('{"nodes": 1}', encoding="utf-8")
+    assert main(["import", str(bad)]) == 1
+    assert "isn't a Langflow or Flowise export" in capsys.readouterr().err
+    assert main(["import", str(tmp_path / "missing.py")]) == 1
+    assert "Can't read" in capsys.readouterr().err
+
+
 # ── formats, limits and helpers ──────────────────────────────────────────────
 
 
