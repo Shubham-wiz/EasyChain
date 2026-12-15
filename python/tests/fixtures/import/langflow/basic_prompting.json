@@ -1,0 +1,200 @@
+{
+  "id": "6f1d3c2a-9b7e-4f5a-8c1d-2e3f4a5b6c7d",
+  "data": {
+    "nodes": [
+      {
+        "id": "ChatInput-jFwUm",
+        "type": "genericNode",
+        "position": {"x": 40, "y": 300},
+        "data": {
+          "type": "ChatInput",
+          "id": "ChatInput-jFwUm",
+          "node": {
+            "template": {
+              "_type": "Component",
+              "code": {"type": "code", "value": "from langflow.base.io.chat import ChatComponent\n# (component source shortened for the fixture)\n", "advanced": true, "dynamic": true, "show": true, "name": "code"},
+              "input_value": {"type": "str", "value": "", "display_name": "Text", "info": "Message to be passed as input.", "multiline": true, "name": "input_value", "show": true},
+              "sender": {"type": "str", "value": "User", "options": ["Machine", "User"], "display_name": "Sender Type", "advanced": true, "name": "sender", "show": true},
+              "sender_name": {"type": "str", "value": "User", "display_name": "Sender Name", "advanced": true, "name": "sender_name", "show": true},
+              "should_store_message": {"type": "bool", "value": true, "display_name": "Store Messages", "advanced": true, "name": "should_store_message", "show": true}
+            },
+            "description": "Get chat inputs from the Playground.",
+            "icon": "MessagesSquare",
+            "base_classes": ["Message"],
+            "display_name": "Chat Input",
+            "outputs": [{"types": ["Message"], "selected": "Message", "name": "message", "display_name": "Message", "method": "message_response", "cache": true}],
+            "field_order": ["input_value", "should_store_message", "sender", "sender_name", "session_id", "files"],
+            "beta": false,
+            "edited": false,
+            "metadata": {}
+          }
+        },
+        "width": 320,
+        "height": 234,
+        "selected": false
+      },
+      {
+        "id": "Prompt-Oqp9m",
+        "type": "genericNode",
+        "position": {"x": 40, "y": 0},
+        "data": {
+          "type": "Prompt",
+          "id": "Prompt-Oqp9m",
+          "node": {
+            "template": {
+              "_type": "Component",
+              "code": {"type": "code", "value": "from langflow.base.prompts.api_utils import process_prompt_template\n# (component source shortened for the fixture)\n", "advanced": true, "name": "code", "show": true},
+              "template": {"type": "prompt", "value": "Answer the user as if you were a GenAI expert, enthusiastic about helping them get started building something fresh.\n\nKeep answers under {max_words} words.", "display_name": "Template", "name": "template", "show": true},
+              "max_words": {"type": "str", "value": "120", "display_name": "max_words", "field_type": "str", "name": "max_words", "show": true, "input_types": ["Message", "Text"]}
+            },
+            "description": "Create a prompt template with dynamic variables.",
+            "icon": "prompts",
+            "base_classes": ["Message"],
+            "display_name": "Prompt",
+            "custom_fields": {"template": ["max_words"]},
+            "outputs": [{"types": ["Message"], "selected": "Message", "name": "prompt", "display_name": "Prompt Message", "method": "build_prompt"}],
+            "field_order": ["template"],
+            "beta": false,
+            "edited": false,
+            "metadata": {}
+          }
+        },
+        "width": 320,
+        "height": 330
+      },
+      {
+        "id": "OpenAIModel-ZjcBe",
+        "type": "genericNode",
+        "position": {"x": 520, "y": 120},
+        "data": {
+          "type": "OpenAIModel",
+          "id": "OpenAIModel-ZjcBe",
+          "node": {
+            "template": {
+              "_type": "Component",
+              "api_key": {"type": "str", "value": "OPENAI_API_KEY", "load_from_db": true, "password": true, "display_name": "OpenAI API Key", "name": "api_key", "show": true},
+              "code": {"type": "code", "value": "from langflow.base.models.model import LCModelComponent\n# (component source shortened for the fixture)\n", "advanced": true, "name": "code", "show": true},
+              "input_value": {"type": "str", "value": "", "display_name": "Input", "input_types": ["Message"], "name": "input_value", "show": true},
+              "json_mode": {"type": "bool", "value": false, "advanced": true, "name": "json_mode", "show": true},
+              "max_tokens": {"type": "int", "value": "", "advanced": true, "display_name": "Max Tokens", "name": "max_tokens", "show": true},
+              "model_name": {"type": "str", "value": "gpt-4o-mini", "options": ["gpt-4o-mini", "gpt-4o", "gpt-4-turbo"], "display_name": "Model Name", "name": "model_name", "show": true},
+              "openai_api_base": {"type": "str", "value": "", "advanced": true, "display_name": "OpenAI API Base", "name": "openai_api_base", "show": true},
+              "seed": {"type": "int", "value": 1, "advanced": true, "name": "seed", "show": true},
+              "stream": {"type": "bool", "value": false, "advanced": true, "name": "stream", "show": true},
+              "system_message": {"type": "str", "value": "", "display_name": "System Message", "input_types": ["Message"], "name": "system_message", "show": true},
+              "temperature": {"type": "float", "value": 0.1, "display_name": "Temperature", "name": "temperature", "show": true}
+            },
+            "description": "Generates text using OpenAI LLMs.",
+            "icon": "OpenAI",
+            "base_classes": ["LanguageModel", "Message"],
+            "display_name": "OpenAI",
+            "outputs": [
+              {"types": ["Message"], "selected": "Message", "name": "text_output", "display_name": "Text", "method": "text_response"},
+              {"types": ["LanguageModel"], "selected": "LanguageModel", "name": "model_output", "display_name": "Language Model", "method": "build_model"}
+            ],
+            "field_order": ["input_value", "system_message", "stream", "max_tokens", "model_kwargs", "json_mode", "output_schema", "model_name", "openai_api_base", "api_key", "temperature", "seed"],
+            "beta": false,
+            "edited": false,
+            "metadata": {}
+          }
+        },
+        "width": 320,
+        "height": 600
+      },
+      {
+        "id": "ChatOutput-qbJcr",
+        "type": "genericNode",
+        "position": {"x": 1000, "y": 240},
+        "data": {
+          "type": "ChatOutput",
+          "id": "ChatOutput-qbJcr",
+          "node": {
+            "template": {
+              "_type": "Component",
+              "code": {"type": "code", "value": "from langflow.base.io.chat import ChatComponent\n# (component source shortened for the fixture)\n", "advanced": true, "name": "code", "show": true},
+              "data_template": {"type": "str", "value": "{text}", "advanced": true, "name": "data_template", "show": true},
+              "input_value": {"type": "str", "value": "", "display_name": "Text", "input_types": ["Message"], "name": "input_value", "show": true},
+              "sender": {"type": "str", "value": "Machine", "advanced": true, "name": "sender", "show": true},
+              "sender_name": {"type": "str", "value": "AI", "advanced": true, "name": "sender_name", "show": true}
+            },
+            "description": "Display a chat message in the Playground.",
+            "icon": "MessagesSquare",
+            "base_classes": ["Message"],
+            "display_name": "Chat Output",
+            "outputs": [{"types": ["Message"], "selected": "Message", "name": "message", "display_name": "Message", "method": "message_response"}],
+            "field_order": ["input_value", "should_store_message", "sender", "sender_name", "session_id", "data_template"],
+            "beta": false,
+            "edited": false,
+            "metadata": {}
+          }
+        },
+        "width": 320,
+        "height": 234
+      },
+      {
+        "id": "note-WSEJ4",
+        "type": "noteNode",
+        "position": {"x": -400, "y": 0},
+        "data": {
+          "id": "note-WSEJ4",
+          "type": "note",
+          "node": {
+            "description": "# Basic Prompting\nA simple chat with a custom prompt template and conditional variables.",
+            "display_name": "",
+            "documentation": "",
+            "template": {"backgroundColor": "neutral"}
+          }
+        },
+        "width": 330,
+        "height": 330
+      }
+    ],
+    "edges": [
+      {
+        "id": "reactflow__edge-ChatInput-jFwUm-OpenAIModel-ZjcBe",
+        "source": "ChatInput-jFwUm",
+        "sourceHandle": "{œdataTypeœ:œChatInputœ,œidœ:œChatInput-jFwUmœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "OpenAIModel-ZjcBe",
+        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œOpenAIModel-ZjcBeœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
+        "data": {
+          "sourceHandle": {"dataType": "ChatInput", "id": "ChatInput-jFwUm", "name": "message", "output_types": ["Message"]},
+          "targetHandle": {"fieldName": "input_value", "id": "OpenAIModel-ZjcBe", "inputTypes": ["Message"], "type": "str"}
+        },
+        "animated": false,
+        "className": ""
+      },
+      {
+        "id": "reactflow__edge-Prompt-Oqp9m-OpenAIModel-ZjcBe",
+        "source": "Prompt-Oqp9m",
+        "sourceHandle": "{œdataTypeœ:œPromptœ,œidœ:œPrompt-Oqp9mœ,œnameœ:œpromptœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "OpenAIModel-ZjcBe",
+        "targetHandle": "{œfieldNameœ:œsystem_messageœ,œidœ:œOpenAIModel-ZjcBeœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
+        "data": {
+          "sourceHandle": {"dataType": "Prompt", "id": "Prompt-Oqp9m", "name": "prompt", "output_types": ["Message"]},
+          "targetHandle": {"fieldName": "system_message", "id": "OpenAIModel-ZjcBe", "inputTypes": ["Message"], "type": "str"}
+        },
+        "animated": false,
+        "className": ""
+      },
+      {
+        "id": "reactflow__edge-OpenAIModel-ZjcBe-ChatOutput-qbJcr",
+        "source": "OpenAIModel-ZjcBe",
+        "sourceHandle": "{œdataTypeœ:œOpenAIModelœ,œidœ:œOpenAIModel-ZjcBeœ,œnameœ:œtext_outputœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "ChatOutput-qbJcr",
+        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œChatOutput-qbJcrœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
+        "data": {
+          "sourceHandle": {"dataType": "OpenAIModel", "id": "OpenAIModel-ZjcBe", "name": "text_output", "output_types": ["Message"]},
+          "targetHandle": {"fieldName": "input_value", "id": "ChatOutput-qbJcr", "inputTypes": ["Message"], "type": "str"}
+        },
+        "animated": false,
+        "className": ""
+      }
+    ],
+    "viewport": {"x": 120, "y": 80, "zoom": 0.7}
+  },
+  "description": "Perform basic prompting with an OpenAI model.",
+  "name": "Basic Prompting",
+  "last_tested_version": "1.1.1",
+  "endpoint_name": null,
+  "is_component": false
+}

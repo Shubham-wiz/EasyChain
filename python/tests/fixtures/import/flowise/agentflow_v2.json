@@ -1,0 +1,125 @@
+{
+  "nodes": [
+    {
+      "id": "startAgentflow_0", "type": "agentFlow", "position": {"x": -200, "y": 100}, "width": 103, "height": 66,
+      "data": {
+        "id": "startAgentflow_0", "label": "Start", "version": 1.1, "name": "startAgentflow", "type": "Start", "color": "#7EE787",
+        "baseClasses": ["Start"], "category": "Agent Flows", "description": "Starting point of the agentflow",
+        "inputs": {"startInputType": "chatInput", "formTitle": "", "formDescription": "", "formInputTypes": "", "startEphemeralMemory": "", "startState": [{"key": "category", "value": ""}], "startPersistState": ""},
+        "outputAnchors": [{"id": "startAgentflow_0-output-startAgentflow", "label": "Start", "name": "startAgentflow"}],
+        "outputs": {}, "selected": false
+      }
+    },
+    {
+      "id": "llmAgentflow_0", "type": "agentFlow", "position": {"x": 0, "y": 100}, "width": 175, "height": 72,
+      "data": {
+        "id": "llmAgentflow_0", "label": "Sort the request", "version": 1, "name": "llmAgentflow", "type": "LLM", "color": "#64B5F6",
+        "baseClasses": ["LLM"], "category": "Agent Flows", "description": "Large language models to analyze user-provided inputs and generate responses",
+        "inputs": {
+          "llmModel": "chatOpenAI",
+          "llmMessages": [{"role": "system", "content": "<p>Say <strong>refund</strong> if the customer wants money back, otherwise say <strong>other</strong>. Reply with one word.</p>"}],
+          "llmEnableMemory": false,
+          "llmReturnResponseAs": "userMessage",
+          "llmStructuredOutput": "",
+          "llmUpdateState": "",
+          "llmModelConfig": {"credential": "", "modelName": "gpt-4o-mini", "temperature": 0, "streaming": true, "llmModel": "chatOpenAI"}
+        },
+        "outputAnchors": [{"id": "llmAgentflow_0-output-llmAgentflow", "label": "LLM", "name": "llmAgentflow"}],
+        "outputs": {}, "selected": false
+      }
+    },
+    {
+      "id": "conditionAgentflow_0", "type": "agentFlow", "position": {"x": 260, "y": 100}, "width": 184, "height": 80,
+      "data": {
+        "id": "conditionAgentflow_0", "label": "Is it a refund?", "version": 1, "name": "conditionAgentflow", "type": "Condition", "color": "#FFB938",
+        "baseClasses": ["Condition"], "category": "Agent Flows", "description": "Split flows based on If Else conditions",
+        "inputs": {"conditions": [{"type": "string", "value1": "<p>{{ llmAgentflow_0 }}</p>", "operation": "contains", "value2": "refund"}]},
+        "outputAnchors": [
+          {"id": "conditionAgentflow_0-output-0", "label": "0", "name": "0", "description": "Condition 0"},
+          {"id": "conditionAgentflow_0-output-1", "label": "1", "name": "1", "description": "Else"}
+        ],
+        "outputs": {"conditionAgentflow": ""}, "selected": false
+      }
+    },
+    {
+      "id": "httpAgentflow_0", "type": "agentFlow", "position": {"x": 520, "y": 0}, "width": 180, "height": 66,
+      "data": {
+        "id": "httpAgentflow_0", "label": "Open a refund case", "version": 1, "name": "httpAgentflow", "type": "HTTP", "color": "#FF7F7F",
+        "baseClasses": ["HTTP"], "category": "Agent Flows", "description": "Send a HTTP request",
+        "inputs": {"method": "POST", "url": "https://shop.example.com/api/refunds", "headers": [{"key": "Content-Type", "value": "application/json"}], "queryParams": "", "bodyType": "json", "body": "{\"message\": \"{{ question }}\"}", "responseType": "json"},
+        "outputAnchors": [{"id": "httpAgentflow_0-output-httpAgentflow", "label": "HTTP", "name": "httpAgentflow"}],
+        "outputs": {}, "selected": false
+      }
+    },
+    {
+      "id": "humanInputAgentflow_0", "type": "agentFlow", "position": {"x": 760, "y": 0}, "width": 160, "height": 80,
+      "data": {
+        "id": "humanInputAgentflow_0", "label": "Check the refund", "version": 1, "name": "humanInputAgentflow", "type": "HumanInput", "color": "#6E6EFD",
+        "baseClasses": ["HumanInput"], "category": "Agent Flows", "description": "Request human input, approval or rejection during execution",
+        "inputs": {"humanInputDescriptionType": "fixed", "humanInputDescription": "<p>A refund case was opened: {{ httpAgentflow_0 }}. Send the confirmation?</p>", "humanInputEnableFeedback": true},
+        "outputAnchors": [
+          {"id": "humanInputAgentflow_0-output-0", "label": "Proceed", "name": "proceed"},
+          {"id": "humanInputAgentflow_0-output-1", "label": "Reject", "name": "reject"}
+        ],
+        "outputs": {"humanInputAgentflow": ""}, "selected": false
+      }
+    },
+    {
+      "id": "directReplyAgentflow_0", "type": "agentFlow", "position": {"x": 1000, "y": 0}, "width": 160, "height": 66,
+      "data": {
+        "id": "directReplyAgentflow_0", "label": "Confirm", "version": 1, "name": "directReplyAgentflow", "type": "DirectReply", "color": "#4DDBBB",
+        "baseClasses": ["DirectReply"], "category": "Agent Flows", "description": "Directly reply to the user with a message",
+        "inputs": {"directReplyMessage": "<p>Your refund is on its way.</p>"},
+        "outputAnchors": [], "outputs": {}, "selected": false
+      }
+    },
+    {
+      "id": "agentAgentflow_0", "type": "agentFlow", "position": {"x": 520, "y": 220}, "width": 170, "height": 100,
+      "data": {
+        "id": "agentAgentflow_0", "label": "Help desk agent", "version": 1, "name": "agentAgentflow", "type": "Agent", "color": "#4DD0E1",
+        "baseClasses": ["Agent"], "category": "Agent Flows", "description": "Dynamically choose and utilize tools during runtime, enabling multi-step reasoning",
+        "inputs": {
+          "agentModel": "chatAnthropic",
+          "agentMessages": [{"role": "system", "content": "<p>You are the help desk of Bean &amp; Leaf. Answer briefly.</p>"}],
+          "agentTools": [{"agentSelectedTool": "requestsGet", "agentSelectedToolRequiresHumanInput": "", "agentSelectedToolConfig": {"url": "https://shop.example.com/api/orders", "description": "Looks up an order by its number.", "agentSelectedTool": "requestsGet"}}],
+          "agentKnowledgeDocumentStores": "",
+          "agentEnableMemory": true,
+          "agentReturnResponseAs": "userMessage",
+          "agentModelConfig": {"credential": "", "modelName": "claude-3-5-haiku-latest", "temperature": 0.3, "agentModel": "chatAnthropic"}
+        },
+        "outputAnchors": [{"id": "agentAgentflow_0-output-agentAgentflow", "label": "Agent", "name": "agentAgentflow"}],
+        "outputs": {}, "selected": false
+      }
+    },
+    {
+      "id": "customFunctionAgentflow_0", "type": "agentFlow", "position": {"x": 760, "y": 220}, "width": 180, "height": 66,
+      "data": {
+        "id": "customFunctionAgentflow_0", "label": "Log the chat", "version": 1, "name": "customFunctionAgentflow", "type": "CustomFunction", "color": "#E4B7FF",
+        "baseClasses": ["CustomFunction"], "category": "Agent Flows", "description": "Execute custom function",
+        "inputs": {"customFunctionInputVariables": "", "customFunctionJavascriptFunction": "console.log($flow.input);\nreturn $flow.input;", "customFunctionUpdateState": ""},
+        "outputAnchors": [{"id": "customFunctionAgentflow_0-output-customFunctionAgentflow", "label": "Custom Function", "name": "customFunctionAgentflow"}],
+        "outputs": {}, "selected": false
+      }
+    },
+    {
+      "id": "stickyNoteAgentflow_0", "type": "stickyNote", "position": {"x": 0, "y": -160}, "width": 210, "height": 123,
+      "data": {
+        "id": "stickyNoteAgentflow_0", "label": "Sticky Note", "version": 1, "name": "stickyNoteAgentflow", "type": "StickyNote", "color": "#fee440",
+        "baseClasses": ["StickyNote"], "category": "Agent Flows", "description": "Add notes to the agent flow",
+        "inputs": {"note": "Refunds go to the refunds API and a person checks them."},
+        "outputAnchors": [{"id": "stickyNoteAgentflow_0-output-stickyNoteAgentflow", "label": "Sticky Note", "name": "stickyNoteAgentflow"}],
+        "outputs": {}, "selected": false
+      }
+    }
+  ],
+  "edges": [
+    {"source": "startAgentflow_0", "sourceHandle": "startAgentflow_0-output-startAgentflow", "target": "llmAgentflow_0", "targetHandle": "llmAgentflow_0", "data": {"sourceColor": "#7EE787", "targetColor": "#64B5F6", "isHumanInput": false}, "type": "agentFlow", "id": "e1"},
+    {"source": "llmAgentflow_0", "sourceHandle": "llmAgentflow_0-output-llmAgentflow", "target": "conditionAgentflow_0", "targetHandle": "conditionAgentflow_0", "type": "agentFlow", "id": "e2"},
+    {"source": "conditionAgentflow_0", "sourceHandle": "conditionAgentflow_0-output-0", "target": "httpAgentflow_0", "targetHandle": "httpAgentflow_0", "data": {"edgeLabel": "0"}, "type": "agentFlow", "id": "e3"},
+    {"source": "conditionAgentflow_0", "sourceHandle": "conditionAgentflow_0-output-1", "target": "agentAgentflow_0", "targetHandle": "agentAgentflow_0", "data": {"edgeLabel": "1"}, "type": "agentFlow", "id": "e4"},
+    {"source": "httpAgentflow_0", "sourceHandle": "httpAgentflow_0-output-httpAgentflow", "target": "humanInputAgentflow_0", "targetHandle": "humanInputAgentflow_0", "type": "agentFlow", "id": "e5"},
+    {"source": "humanInputAgentflow_0", "sourceHandle": "humanInputAgentflow_0-output-0", "target": "directReplyAgentflow_0", "targetHandle": "directReplyAgentflow_0", "data": {"edgeLabel": "proceed"}, "type": "agentFlow", "id": "e6"},
+    {"source": "agentAgentflow_0", "sourceHandle": "agentAgentflow_0-output-agentAgentflow", "target": "customFunctionAgentflow_0", "targetHandle": "customFunctionAgentflow_0", "type": "agentFlow", "id": "e7"}
+  ],
+  "viewport": {"x": 120, "y": 200, "zoom": 1}
+}

@@ -1,0 +1,135 @@
+{
+  "nodes": [
+    {
+      "width": 300, "height": 574, "id": "chatOpenAI_0", "position": {"x": 1184, "y": -120}, "type": "customNode",
+      "data": {
+        "id": "chatOpenAI_0", "label": "ChatOpenAI", "version": 8, "name": "chatOpenAI", "type": "ChatOpenAI",
+        "baseClasses": ["ChatOpenAI", "BaseChatModel", "BaseLanguageModel", "Runnable"], "category": "Chat Models",
+        "description": "Wrapper around OpenAI large language models that use the Chat endpoint",
+        "inputParams": [
+          {"label": "Connect Credential", "name": "credential", "type": "credential", "credentialNames": ["openAIApi"], "id": "chatOpenAI_0-input-credential-credential"},
+          {"label": "Model Name", "name": "modelName", "type": "asyncOptions", "loadMethod": "listModels", "default": "gpt-4o-mini", "id": "chatOpenAI_0-input-modelName-asyncOptions"},
+          {"label": "Temperature", "name": "temperature", "type": "number", "step": 0.1, "default": 0.9, "optional": true, "id": "chatOpenAI_0-input-temperature-number"}
+        ],
+        "inputAnchors": [{"label": "Cache", "name": "cache", "type": "BaseCache", "optional": true, "id": "chatOpenAI_0-input-cache-BaseCache"}],
+        "inputs": {"cache": "", "modelName": "gpt-4o-mini", "temperature": "0.2", "maxTokens": "", "topP": "", "streaming": true, "basepath": "", "allowImageUploads": ""},
+        "outputAnchors": [{"id": "chatOpenAI_0-output-chatOpenAI-ChatOpenAI|BaseChatModel|BaseLanguageModel|Runnable", "name": "chatOpenAI", "label": "ChatOpenAI", "type": "ChatOpenAI | BaseChatModel | BaseLanguageModel | Runnable"}],
+        "outputs": {}, "selected": false
+      },
+      "selected": false
+    },
+    {
+      "width": 300, "height": 532, "id": "conversationalRetrievalQAChain_0", "position": {"x": 1600, "y": 100}, "type": "customNode",
+      "data": {
+        "id": "conversationalRetrievalQAChain_0", "label": "Conversational Retrieval QA Chain", "version": 3, "name": "conversationalRetrievalQAChain",
+        "type": "ConversationalRetrievalQAChain", "baseClasses": ["ConversationalRetrievalQAChain", "BaseChain", "Runnable"], "category": "Chains",
+        "description": "Document QA - built on RetrievalQAChain to provide a chat history component",
+        "inputParams": [
+          {"label": "Return Source Documents", "name": "returnSourceDocuments", "type": "boolean", "optional": true, "id": "conversationalRetrievalQAChain_0-input-returnSourceDocuments-boolean"},
+          {"label": "Rephrase Prompt", "name": "rephrasePrompt", "type": "string", "rows": 4, "additionalParams": true, "optional": true, "id": "conversationalRetrievalQAChain_0-input-rephrasePrompt-string"},
+          {"label": "Response Prompt", "name": "responsePrompt", "type": "string", "rows": 4, "additionalParams": true, "optional": true, "id": "conversationalRetrievalQAChain_0-input-responsePrompt-string"}
+        ],
+        "inputAnchors": [
+          {"label": "Chat Model", "name": "model", "type": "BaseChatModel", "id": "conversationalRetrievalQAChain_0-input-model-BaseChatModel"},
+          {"label": "Vector Store Retriever", "name": "vectorStoreRetriever", "type": "BaseRetriever", "id": "conversationalRetrievalQAChain_0-input-vectorStoreRetriever-BaseRetriever"},
+          {"label": "Memory", "name": "memory", "type": "BaseMemory", "optional": true, "id": "conversationalRetrievalQAChain_0-input-memory-BaseMemory"}
+        ],
+        "inputs": {
+          "model": "{{chatOpenAI_0.data.instance}}",
+          "vectorStoreRetriever": "{{memoryVectorStore_0.data.instance}}",
+          "memory": "{{bufferWindowMemory_0.data.instance}}",
+          "returnSourceDocuments": true,
+          "rephrasePrompt": "Given the following conversation and a follow up question, rephrase the follow up question to be a standalone question.\n\nChat History:\n{chat_history}\nFollow Up Input: {question}\nStandalone Question:",
+          "responsePrompt": "You are the help centre assistant of Bean & Leaf. Answer from the context below, briefly. If the context doesn't cover it, say you don't know.\n------------\n{context}\n------------"
+        },
+        "outputAnchors": [{"id": "conversationalRetrievalQAChain_0-output-conversationalRetrievalQAChain-ConversationalRetrievalQAChain|BaseChain|Runnable", "name": "conversationalRetrievalQAChain", "label": "ConversationalRetrievalQAChain", "type": "ConversationalRetrievalQAChain | BaseChain | Runnable"}],
+        "outputs": {}, "selected": false
+      },
+      "selected": false
+    },
+    {
+      "width": 300, "height": 408, "id": "memoryVectorStore_0", "position": {"x": 800, "y": 300}, "type": "customNode",
+      "data": {
+        "id": "memoryVectorStore_0", "label": "In-Memory Vector Store", "version": 1, "name": "memoryVectorStore", "type": "Memory",
+        "baseClasses": ["Memory", "VectorStoreRetriever", "BaseRetriever"], "category": "Vector Stores",
+        "description": "In-memory vectorstore that stores embeddings and does an exact, linear search for the most similar embeddings.",
+        "inputParams": [{"label": "Top K", "name": "topK", "type": "number", "optional": true, "id": "memoryVectorStore_0-input-topK-number"}],
+        "inputAnchors": [
+          {"label": "Document", "name": "document", "type": "Document", "list": true, "id": "memoryVectorStore_0-input-document-Document"},
+          {"label": "Embeddings", "name": "embeddings", "type": "Embeddings", "id": "memoryVectorStore_0-input-embeddings-Embeddings"}
+        ],
+        "inputs": {"document": ["{{pdfFile_0.data.instance}}"], "embeddings": "{{openAIEmbeddings_0.data.instance}}", "topK": "3"},
+        "outputAnchors": [{"name": "output", "label": "Output", "type": "options", "options": [{"id": "memoryVectorStore_0-output-retriever-Memory|VectorStoreRetriever|BaseRetriever", "name": "retriever", "label": "Memory Retriever", "type": "Memory | VectorStoreRetriever | BaseRetriever"}], "default": "retriever"}],
+        "outputs": {"output": "retriever"}, "selected": false
+      },
+      "selected": false
+    },
+    {
+      "width": 300, "height": 506, "id": "pdfFile_0", "position": {"x": 420, "y": 120}, "type": "customNode",
+      "data": {
+        "id": "pdfFile_0", "label": "Pdf File", "version": 1, "name": "pdfFile", "type": "Document", "baseClasses": ["Document"], "category": "Document Loaders",
+        "description": "Load data from PDF files",
+        "inputAnchors": [{"label": "Text Splitter", "name": "textSplitter", "type": "TextSplitter", "optional": true, "id": "pdfFile_0-input-textSplitter-TextSplitter"}],
+        "inputs": {"textSplitter": "{{recursiveCharacterTextSplitter_0.data.instance}}", "usage": "perPage", "legacyBuild": "", "metadata": ""},
+        "outputAnchors": [{"id": "pdfFile_0-output-pdfFile-Document", "name": "pdfFile", "label": "Document", "type": "Document"}],
+        "outputs": {}, "selected": false
+      },
+      "selected": false
+    },
+    {
+      "width": 300, "height": 380, "id": "recursiveCharacterTextSplitter_0", "position": {"x": 40, "y": 140}, "type": "customNode",
+      "data": {
+        "id": "recursiveCharacterTextSplitter_0", "label": "Recursive Character Text Splitter", "version": 2, "name": "recursiveCharacterTextSplitter",
+        "type": "RecursiveCharacterTextSplitter", "baseClasses": ["RecursiveCharacterTextSplitter", "TextSplitter"], "category": "Text Splitters",
+        "description": "Split documents recursively by different characters - starting with \"\\n\\n\", then \"\\n\", then \" \"",
+        "inputs": {"chunkSize": "1000", "chunkOverlap": "200", "separators": ""},
+        "outputAnchors": [{"id": "recursiveCharacterTextSplitter_0-output-recursiveCharacterTextSplitter-RecursiveCharacterTextSplitter|TextSplitter", "name": "recursiveCharacterTextSplitter", "label": "RecursiveCharacterTextSplitter", "type": "RecursiveCharacterTextSplitter | TextSplitter"}],
+        "outputs": {}, "selected": false
+      },
+      "selected": false
+    },
+    {
+      "width": 300, "height": 424, "id": "openAIEmbeddings_0", "position": {"x": 420, "y": 660}, "type": "customNode",
+      "data": {
+        "id": "openAIEmbeddings_0", "label": "OpenAI Embeddings", "version": 4, "name": "openAIEmbeddings", "type": "OpenAIEmbeddings",
+        "baseClasses": ["OpenAIEmbeddings", "Embeddings"], "category": "Embeddings", "description": "OpenAI API to generate embeddings for a given text",
+        "inputs": {"modelName": "text-embedding-3-small", "stripNewLines": "", "batchSize": "", "timeout": "", "basepath": "", "dimensions": ""},
+        "outputAnchors": [{"id": "openAIEmbeddings_0-output-openAIEmbeddings-OpenAIEmbeddings|Embeddings", "name": "openAIEmbeddings", "label": "OpenAIEmbeddings", "type": "OpenAIEmbeddings | Embeddings"}],
+        "outputs": {}, "selected": false
+      },
+      "selected": false
+    },
+    {
+      "width": 300, "height": 376, "id": "bufferWindowMemory_0", "position": {"x": 1184, "y": 520}, "type": "customNode",
+      "data": {
+        "id": "bufferWindowMemory_0", "label": "Buffer Window Memory", "version": 2, "name": "bufferWindowMemory", "type": "BufferWindowMemory",
+        "baseClasses": ["BufferWindowMemory", "BaseChatMemory", "BaseMemory"], "category": "Memory",
+        "description": "Uses a window of size k to surface the last k back-and-forth to use as memory",
+        "inputs": {"k": "5", "sessionId": "", "memoryKey": "chat_history"},
+        "outputAnchors": [{"id": "bufferWindowMemory_0-output-bufferWindowMemory-BufferWindowMemory|BaseChatMemory|BaseMemory", "name": "bufferWindowMemory", "label": "BufferWindowMemory", "type": "BufferWindowMemory | BaseChatMemory | BaseMemory"}],
+        "outputs": {}, "selected": false
+      },
+      "selected": false
+    },
+    {
+      "width": 300, "height": 163, "id": "stickyNote_0", "position": {"x": 1600, "y": -200}, "type": "stickyNote",
+      "data": {
+        "id": "stickyNote_0", "label": "Sticky Note", "version": 2, "name": "stickyNote", "type": "StickyNote", "baseClasses": ["StickyNote"], "category": "Utilities",
+        "description": "Add a sticky note",
+        "inputs": {"note": "Upload the help centre PDF before the first chat; the store lives in memory."},
+        "outputAnchors": [{"id": "stickyNote_0-output-stickyNote-StickyNote", "name": "stickyNote", "label": "StickyNote", "type": "StickyNote"}],
+        "outputs": {}, "selected": false
+      },
+      "selected": false
+    }
+  ],
+  "edges": [
+    {"source": "chatOpenAI_0", "sourceHandle": "chatOpenAI_0-output-chatOpenAI-ChatOpenAI|BaseChatModel|BaseLanguageModel|Runnable", "target": "conversationalRetrievalQAChain_0", "targetHandle": "conversationalRetrievalQAChain_0-input-model-BaseChatModel", "type": "buttonedge", "id": "chatOpenAI_0-chatOpenAI_0-output-chatOpenAI-conversationalRetrievalQAChain_0-conversationalRetrievalQAChain_0-input-model-BaseChatModel", "data": {"label": ""}},
+    {"source": "memoryVectorStore_0", "sourceHandle": "memoryVectorStore_0-output-retriever-Memory|VectorStoreRetriever|BaseRetriever", "target": "conversationalRetrievalQAChain_0", "targetHandle": "conversationalRetrievalQAChain_0-input-vectorStoreRetriever-BaseRetriever", "type": "buttonedge", "id": "memoryVectorStore_0-conversationalRetrievalQAChain_0", "data": {"label": ""}},
+    {"source": "pdfFile_0", "sourceHandle": "pdfFile_0-output-pdfFile-Document", "target": "memoryVectorStore_0", "targetHandle": "memoryVectorStore_0-input-document-Document", "type": "buttonedge", "id": "pdfFile_0-memoryVectorStore_0", "data": {"label": ""}},
+    {"source": "recursiveCharacterTextSplitter_0", "sourceHandle": "recursiveCharacterTextSplitter_0-output-recursiveCharacterTextSplitter-RecursiveCharacterTextSplitter|TextSplitter", "target": "pdfFile_0", "targetHandle": "pdfFile_0-input-textSplitter-TextSplitter", "type": "buttonedge", "id": "recursiveCharacterTextSplitter_0-pdfFile_0", "data": {"label": ""}},
+    {"source": "openAIEmbeddings_0", "sourceHandle": "openAIEmbeddings_0-output-openAIEmbeddings-OpenAIEmbeddings|Embeddings", "target": "memoryVectorStore_0", "targetHandle": "memoryVectorStore_0-input-embeddings-Embeddings", "type": "buttonedge", "id": "openAIEmbeddings_0-memoryVectorStore_0", "data": {"label": ""}},
+    {"source": "bufferWindowMemory_0", "sourceHandle": "bufferWindowMemory_0-output-bufferWindowMemory-BufferWindowMemory|BaseChatMemory|BaseMemory", "target": "conversationalRetrievalQAChain_0", "targetHandle": "conversationalRetrievalQAChain_0-input-memory-BaseMemory", "type": "buttonedge", "id": "bufferWindowMemory_0-conversationalRetrievalQAChain_0", "data": {"label": ""}}
+  ],
+  "viewport": {"x": -120, "y": 80, "zoom": 0.6}
+}
