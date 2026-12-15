@@ -47,8 +47,8 @@ Each person has one role. Each role can do everything the roles above it in this
 
 | Role | Can |
 |---|---|
-| **Viewer** | see flows, runs, the Inbox, Knowledge Bases and skills |
-| **Runner** | start and stop runs of saved flows, and answer the Inbox |
+| **Viewer** | see flows (and others' changes as they make them), runs, the Inbox, Knowledge Bases, skills and comments |
+| **Runner** | start and stop runs of saved flows, answer the Inbox, and comment on steps |
 | **Editor** | change flows, Knowledge Bases, triggers and skills; run a flow that isn't saved; use the copilot and Import an API; see which secrets are set |
 | **Owner** | change secrets and the workspace's settings (MCP servers, notifications); add people and change their roles |
 
@@ -76,8 +76,10 @@ hidden or greyed out, with a note that names the role it needs.
     be changed, and the Inspector shows every setting but can't change it.
   - There is no Run button. The Run panel says why, and shows runs that others start.
   - Inbox items show what they're waiting for, but can't be answered.
+  - Comments on steps can be read but not written.
 - **Runner**: the same view-only editor, but with **Run**. Runs use the saved flow. Inbox
-  items can be answered.
+  items can be answered, and steps can be commented on
+  ([collaboration.md](collaboration.md#comments)).
 - **Editor**: everything to do with flows, Knowledge Bases, skills and triggers. Settings show
   the providers and keys that are set, the MCP servers, notifications and the sandbox, but only
   an Owner can change them.
@@ -146,8 +148,8 @@ const easy = new EasyChainClient({ baseUrl: "https://easychain.example.com", api
 - Keys can't make other keys.
 - Revoke a key in the same place. An Owner sees everyone's keys and can revoke any of them.
 - Keep keys on a server. In a web page, anyone can read them.
-- WebSockets can't carry a key. A script follows a run with `GET /api/runs/{id}/events`
-  (Server-Sent Events), or with the client's `follow()`.
+- A web page's WebSockets can't carry a key. A script follows a run with
+  `GET /api/runs/{id}/events` (Server-Sent Events), or with the client's `follow()`.
 
 From the command line: `easychain keys create ann@example.com --role runner --name "Support site"`
 prints only the key, so a script can capture it. Also `easychain keys list [EMAIL]` and

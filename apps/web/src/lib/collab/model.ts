@@ -199,6 +199,17 @@ export function patchText(text: Y.Text, base: string | null, next: string): bool
   return true;
 }
 
+/** Both changes to a piece of text: `mine` was typed from `base`, which meanwhile became
+ * `current` (someone else's change, an undo). Placed as `patchText` places it. */
+export function mergeText(current: string, base: string, mine: string): string {
+  if (mine === base) return current;
+  if (current === base) return mine;
+  const text = new Y.Doc().getText("t");
+  text.insert(0, current);
+  patchText(text, base, mine);
+  return text.toString();
+}
+
 function put(target: Y.Map<unknown>, key: string, old: Maybe, next: Maybe, text = false) {
   if (old === MISSING && next === MISSING) return;
   if (old !== MISSING && next !== MISSING && same(old, next)) return; // unchanged: what's there stays

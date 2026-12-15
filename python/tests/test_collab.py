@@ -36,6 +36,7 @@ import websockets
 from pycrdt import Map, Text
 
 from easychain.collab import model
+from easychain.server import collab_api
 from easychain.server import rooms as rooms_module
 from easychain.server.app import create_app
 from easychain.server.db import optimisations
@@ -830,7 +831,7 @@ async def test_audit_names_who_contributed_once_per_save(auth_server: ThreadServ
             assert len(live) == count
 
 
-async def test_comments_on_steps(auth_server: ThreadServer):
+async def test_comments_on_steps(auth_server: ThreadServer, monkeypatch: pytest.MonkeyPatch):
     async with httpx.AsyncClient(base_url=auth_server.url) as http:
         who = await _people(auth_server, http)
         flow_id = await _new_flow(http)
@@ -885,10 +886,28 @@ async def test_comments_on_steps(auth_server: ThreadServer):
                         "/api/flows/nope/comments", json={"step": "review", "body": "x"}
                     )
                 ).status_code == 404
+                # a Runner reopens it
+                reopened = await clients["runner"].post(
+                    f"/api/flows/{flow_id}/comments/{thread['id']}/resolve",
+                    json={"resolved": False},
+                )
+                assert reopened.status_code == 200
+                assert reopened.json()["threads"][0]["resolved_at"] is None
+                too_long = await clients["runner"].post(
+                    f"/api/flows/{flow_id}/comments", json={"step": "review", "body": "x" * 4001}
+                )
+                assert too_long.status_code == 422
+                monkeypatch.setattr(collab_api, "MAX_COMMENTS", 2)
+                full = await clients["runner"].post(
+                    f"/api/flows/{flow_id}/comments", json={"step": "review", "body": "Third"}
+                )
+                assert full.status_code == 409 and "the most it can have" in full.text
+                monkeypatch.undo()
                 entries = (await http.get("/api/audit", params={"kind": "comment."})).json()[
                     "entries"
                 ]
                 assert {e["action"] for e in entries} == {"comment.add", "comment.resolve"}
+                assert "Is 80 words right?" not in json.dumps(entries), "never the text"
             # deleting the flow deletes its comments
             assert (await http.delete(f"/api/flows/{flow_id}")).status_code == 200
 
@@ -924,6 +943,14 @@ async def test_another_workspace_cant_reach_the_flow(auth_server: ThreadServer):
             f"/api/flows/{flow_id}/comments", headers={"X-EasyChain-Workspace": other}
         )
         assert listed.status_code == 404
+        # A page on another site can't open the flow with someone's cookie (hostguard.py).
+        cookie = "; ".join(f"{k}={v}" for k, v in who["editor"].items())
+        url = f"{auth_server.url.replace('http', 'ws', 1)}/api/flows/{flow_id}/live"
+        with pytest.raises((websockets.InvalidStatus, websockets.ConnectionClosed)):
+            async with websockets.connect(
+                url, additional_headers={"Cookie": cookie}, origin="https://evil.example"
+            ) as socket:
+                await socket.recv()
 
 
 # ── two server processes on Postgres ────────────────────────────────────────

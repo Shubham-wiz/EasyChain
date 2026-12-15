@@ -21,7 +21,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
-import { textChange } from "../lib/collab/model";
+import { mergeText, textChange } from "../lib/collab/model";
 import { cn } from "../lib/utils";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline";
@@ -121,14 +121,16 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
 
 /**
  * Text being edited that is saved later (on leaving the box). It follows the saved value
- * whenever that changes from outside: undo, a one-click fix, or a row above it removed.
+ * whenever that changes from outside: undo, a one-click fix, a row above it removed, or
+ * someone else editing the flow at the same time. What was typed here and not saved yet is
+ * kept, merged with that change.
  */
 export function useDraft(value: string): [string, (text: string) => void] {
   const [draft, setDraft] = useState(value);
   const [shown, setShown] = useState(value);
   if (value !== shown) {
     setShown(value);
-    setDraft(value);
+    setDraft(mergeText(value, shown, draft));
   }
   return [draft, setDraft];
 }

@@ -83,6 +83,30 @@ The API and the workers share one data folder. With the default `ReadWriteOnce` 
 must run on one node. On several nodes, use a storage class that supports `ReadWriteMany`
 (NFS, CephFS, Azure Files, Amazon EFS…) and set `persistence.accessMode: ReadWriteMany`.
 
+## Editing together
+
+People editing one flow at once ([collaboration.md](collaboration.md)) stay connected over a
+WebSocket (`/api/flows/{id}/live`) for as long as the flow is open.
+
+- **The Ingress must pass WebSockets.** ingress-nginx does, but it closes a connection that has
+  been quiet for 60 seconds. The editor pings every 25 seconds, but raise the timeouts anyway:
+
+  ```yaml
+  ingress:
+    enabled: true
+    annotations:
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+      nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+  ```
+
+  Other ingress controllers and load balancers need WebSockets allowed and an idle timeout of a
+  few minutes or more. On AWS, that is the ALB's `idle_timeout.timeout_seconds`.
+- **Several API replicas** (`api.replicas`) share each flow's room through Postgres
+  (`LISTEN`/`NOTIFY`). Nobody needs to be sent to the same replica, so no session affinity is
+  needed.
+- If the WebSocket can't open, the editor still saves (the old way) and says that live editing
+  isn't available.
+
 ## Code steps
 
 The Docker sandbox for Code steps ([sandbox.md](sandbox.md)) needs a Docker daemon, which a

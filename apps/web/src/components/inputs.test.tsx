@@ -126,6 +126,23 @@ describe("sticky notes", () => {
     act(() => undo());
     expect(note).toHaveValue("Before");
   });
+
+  it("keep what is being typed when someone else changes the note meanwhile", () => {
+    useFlow.getState().load("f", { ...spec, canvas: { ...spec.canvas, notes: [{ ...spec.canvas.notes[0], text: "Check the reply." }] } });
+    render(
+      <ReactFlowProvider>
+        <NoteNode {...({ id: "note:n1", selected: false } as NodeProps)} />
+      </ReactFlowProvider>,
+    );
+    const note = screen.getByLabelText("Sticky note");
+    fireEvent.change(note, { target: { value: "Check the reply. Twice." } });
+    act(() =>
+      useFlow.setState((s) => ({ spec: { ...s.spec!, canvas: { ...s.spec!.canvas, notes: [{ ...s.spec!.canvas.notes[0], text: "Ann: Check the reply." }] } } })),
+    );
+    expect(note).toHaveValue("Ann: Check the reply. Twice.");
+    fireEvent.blur(note);
+    expect(useFlow.getState().spec!.canvas.notes[0].text).toBe("Ann: Check the reply. Twice.");
+  });
 });
 
 describe("MCP servers", () => {

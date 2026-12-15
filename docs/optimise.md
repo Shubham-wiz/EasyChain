@@ -95,7 +95,9 @@ that suggestion isn't run.
 **Apply** saves any edits on the canvas first, then changes the step's text on the server.
 That saves a new version of the flow (*"suggestion N applied"*) and adds an entry to the
 [audit log](audit.md) (`flow.optimise_apply`). The canvas then makes the same change as one
-undo step.
+undo step. With the flow open, the change goes through it on the server, so people editing it
+with you ([collaboration.md](collaboration.md)) see it at once and keep what they typed. Only
+you can undo it.
 
 A suggestion is only applied to the text it was written for. If the step's text has changed
 since the optimisation started, Apply says so and changes nothing. Start a new optimisation

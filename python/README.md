@@ -61,6 +61,8 @@ src/easychain/
   knowledge/     Knowledge Bases: reading files, splitting, embeddings, storage, hybrid search; memory
   integrations/  read-only SQL, MCP client, OpenAPI import
   importers/     import flows: LangGraph Python (read with ast, never run), Langflow and Flowise JSON
+  collab/        a flow as a shared Yjs document (pycrdt), for editing together: model.py fills
+                 one from a flow, reads one back, and writes a change into one
   templates/     starter flows, their Test Sets, the sample data they use, and built-in skills
   testing/       a fake OpenAI-compatible server and a small MCP server, for tests and demos
   cli.py         the `easychain` command
@@ -164,7 +166,8 @@ per call (gVisor when Docker has it); the loader swaps each Code step's function
 | `app.py` | The FastAPI app: flows, catalog, checks, compile, export, runs (SSE and WebSocket), Inbox, secrets, settings, templates, triggers, the Skills library (`/api/skills`), the copilot (`/api/copilot`). Serves the web app. |
 | `db.py` | The run database (SQLite or Postgres): runs, events, jobs, Inbox, triggers, flow versions, settings. |
 | `migrations/` | Alembic migrations for the run database. They run when Easy Chain starts; a database made before them is stamped at the baseline. A schema change in `db.py` needs a migration (`tests/test_migrations.py` checks they agree). |
-| `listen.py` | On Postgres, one LISTEN connection per process that wakes it when another process writes run events or queues a job. |
+| `listen.py` | On Postgres, one LISTEN connection per process that wakes it when another process writes run events, queues a job, or changes a flow being edited together. |
+| `rooms.py`, `collab_api.py` | Editing a flow together ([docs/collaboration.md](../docs/collaboration.md)): one room per open flow (its shared document, who is in it), each change kept in `collab_updates` and passed on to every server, the flow file written from it (checked, versioned, audited) and a file changed on disk merged in; the WebSocket (`/api/flows/{id}/live`) and comments on steps. |
 | `hub.py` | Starting, resuming and watching runs; shared by the API, the worker and triggers. |
 | `worker.py` | Leases jobs, runs them, heartbeats, takes over jobs from dead workers; fires schedules and does the upkeep. |
 | `dashboard.py`, `rollup.py` | The dashboard's figures; the daily totals of runs and model calls the dashboard and spending pages read, and deleting model calls older than a workspace keeps them (one worker every ten minutes). |
@@ -180,6 +183,7 @@ The API at a glance (all under `/api`):
 | Area | Endpoints |
 |---|---|
 | Flows | `GET/POST /flows`, `GET/PUT/DELETE /flows/{id}`, `/flows/{id}/yaml`, `/flows/{id}/versions`, `/flows/{id}/export`, `/versions/{id}` |
+| Editing together | `WS /flows/{id}/live`, `GET/POST /flows/{id}/comments`, `POST /flows/{id}/comments/{comment}/resolve` — see [docs/collaboration.md](../docs/collaboration.md#the-api) |
 | Building | `GET /catalog`, `GET /providers`, `GET /schema`, `GET /templates`, `GET /templates/{id}`, `POST /check`, `POST /compile`, `POST /export` (`?target=js` on compile and both exports: LangGraph.js) |
 | Import | `POST /import/preview`, `POST /import` (JSON text or a `file` upload), `GET /import/formats` — see [docs/import.md](../docs/import.md) |
 | Copilot | `POST /copilot` (a proposal: summary, changes, test cases), `GET/PUT /settings/copilot` (its model), `POST /flows/{id}/tests` (add cases to the flow's Test Set) — see [docs/copilot.md](../docs/copilot.md) |

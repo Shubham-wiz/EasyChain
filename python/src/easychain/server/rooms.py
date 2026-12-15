@@ -1162,6 +1162,7 @@ class Rooms:
                     json.dumps(
                         {
                             "t": "error",
+                            "n": seq,
                             "message": "That change couldn't be kept. Easy Chain reconnects "
                             "and sends it again.",
                         }
